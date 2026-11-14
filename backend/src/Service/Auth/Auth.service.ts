@@ -452,6 +452,10 @@ export class AuthService {
       newUser.created_on = new Date();
       newUser.is_verified = true;
       newUser.status = true;
+      newUser.terms_accepted_at = new Date();
+      newUser.terms_version = '2026.1';
+      newUser.privacy_accepted_at = new Date();
+      newUser.privacy_version = '2026.1';
       await newUser.save();
 
       UserData = await user.findOne({
@@ -683,6 +687,10 @@ export class AuthService {
   }
 
   async Register(data: RegisterModel): Promise<any> {
+    if (data.terms_accepted === false || data.privacy_accepted === false) {
+      throw new Error('You must accept the Terms of Service and Privacy Policy to create an account.');
+    }
+
     // 1. Check if user exists
     const existingUser = await user.findOne({ where: { email: data.email } });
     if (existingUser) {
@@ -726,6 +734,14 @@ export class AuthService {
     newUser.created_by_id = '0';
     newUser.created_on = new Date();
     newUser.is_verified = (data.password === 'GoogleUser123!!');
+    newUser.terms_accepted_at = new Date();
+    newUser.terms_version = data.terms_version || '2026.1';
+    newUser.privacy_accepted_at = new Date();
+    newUser.privacy_version = data.privacy_version || '2026.1';
+    newUser.marketing_consent = !!data.marketing_consent;
+    if (newUser.marketing_consent) {
+      newUser.marketing_consent_at = new Date();
+    }
     await newUser.save();
 
     if (!newUser.is_verified) {
@@ -858,5 +874,23 @@ export class AuthService {
     });
 
     return { success: true };
+  }
+
+  async UnsubscribeMarketing(email: string): Promise<any> {
+    if (!email) {
+      throw new Error('Email address is required');
+    }
+    const cleanEmail = email.trim().toLowerCase();
+    const existing = await user.findOne({ where: { email: cleanEmail } });
+    if (existing) {
+      existing.marketing_consent = false;
+      existing.marketing_unsubscribed_at = new Date();
+      await existing.save();
+    }
+    return {
+      success: true,
+      email: cleanEmail,
+      message: 'You have been successfully unsubscribed from all marketing and promotional communications.',
+    };
   }
 }

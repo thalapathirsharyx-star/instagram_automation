@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Put, UseGuards, Inject } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Put, Req, UseGuards, Inject } from '@nestjs/common';
 import { CurrentUser } from '@Helper/Common.helper';
 import { ApiTags } from '@nestjs/swagger';
 import { UserService } from '@Service/Admin/User.service';
@@ -73,6 +73,17 @@ export class UserController extends JWTAuthController {
     try {
       await this._UserService.UpdateProfile(UserId, body.email);
       return this.SendResponse(ResponseEnum.Success, "Profile updated successfully");
+    } catch (e: any) {
+      return this.SendResponse(ResponseEnum.Error, e.message);
+    }
+  }
+
+  @Get('ExportPersonalData')
+  @UseGuards(JwtAuthGuard)
+  async ExportPersonalData(@CurrentUser() UserId: string, @Req() req: any) {
+    try {
+      const data = await this._UserService.ExportUserData(UserId, req.user?.company_id);
+      return { Type: ResponseEnum.Success, Data: data };
     } catch (e: any) {
       return this.SendResponse(ResponseEnum.Error, e.message);
     }

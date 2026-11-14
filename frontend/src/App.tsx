@@ -19,7 +19,7 @@ import { scrollToElement, scrollToTop } from './lib/smoothScroll';
 import VerifyEmail from './pages/VerifyEmail';
 import ForgotPassword from './pages/ForgotPassword';
 import ResetPassword from './pages/ResetPassword';
-import { PrivacyPolicy, TermsOfService, DataDeletion } from './pages/Legal';
+import { PrivacyPolicy, TermsOfService, DataDeletion, RefundPolicy, Subprocessors } from './pages/Legal';
 import SuperAdminDashboard from './pages/SuperAdminDashboard';
 import ClientManagement from './pages/ClientManagement';
 import AdminUsage from './pages/AdminUsage';
@@ -38,6 +38,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import RoleRoute from './components/RoleRoute';
 import { ToastProvider } from './context/ToastContext';
+import { CookieBanner } from './components/CookieBanner';
 
 /** Signed-out account pages: reachable without a session, served on the app domain. */
 const ACCOUNT_PATHS = ['/login', '/signup', '/verify-email', '/forgot-password'];
@@ -116,7 +117,7 @@ function AppContent() {
       return null;
     }
 
-    const landingPublicRoutes = ['/', '/landing', '/privacy', '/terms', '/data-deletion'];
+    const landingPublicRoutes = ['/', '/landing', '/privacy', '/terms', '/data-deletion', '/refund', '/subprocessors'];
     const isLandingRoute = landingPublicRoutes.includes(location.pathname);
 
     if (isLandingRoute) {
@@ -127,6 +128,8 @@ function AppContent() {
           <Route path="/privacy" element={<PrivacyPolicy />} />
           <Route path="/terms" element={<TermsOfService />} />
           <Route path="/data-deletion" element={<DataDeletion />} />
+          <Route path="/refund" element={<RefundPolicy />} />
+          <Route path="/subprocessors" element={<Subprocessors />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       );
@@ -144,6 +147,12 @@ function AppContent() {
   }
   if (location.pathname === '/data-deletion') {
     return <DataDeletion />;
+  }
+  if (location.pathname === '/refund') {
+    return <RefundPolicy />;
+  }
+  if (location.pathname === '/subprocessors') {
+    return <Subprocessors />;
   }
   if (location.pathname === '/landing') {
     return <Landing />;
@@ -204,9 +213,15 @@ function AppContent() {
         </div>
       )}
       <div className="crm-layout" style={{ flex: 1, height: '100%', minHeight: 0, width: '100%', maxWidth: '100vw', overflow: 'hidden' }}>
+        <a
+          href="#crm-main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[999999] focus:px-3 focus:py-1.5 focus:bg-viridian focus:text-white focus:rounded focus:text-xs"
+        >
+          Skip to main content
+        </a>
         <Sidebar />
 
-      <main className="content-area">
+      <main id="crm-main-content" tabIndex={-1} className="content-area outline-none">
         <header className="top-header relative z-[100]">
           <div className="flex-grow" />
           <div className="top-header-tools flex items-center gap-2">
@@ -308,6 +323,7 @@ function App() {
       <AuthProvider>
         <ToastProvider>
           <AppContent />
+          <CookieBanner />
         </ToastProvider>
       </AuthProvider>
     </Router>

@@ -96,11 +96,22 @@ const Footer: React.FC = () => {
 
           {/* Legal Column */}
           <div>
-            <h4 className="text-[15px] font-semibold mb-5">Legal</h4>
+            <h4 className="text-[15px] font-semibold mb-5">Legal & Compliance</h4>
             <ul className="space-y-3 text-sm">
-              <li><Link to="/privacy" onClick={scrollToTop} className="transition-colors">Privacy Policy</Link></li>
-              <li><Link to="/terms" onClick={scrollToTop} className="transition-colors">Terms of Service</Link></li>
-              <li><Link to="/data-deletion" onClick={scrollToTop} className="transition-colors">Data Deletion</Link></li>
+              <li><Link to="/privacy" onClick={scrollToTop} className="transition-colors hover:text-[#38BDF8]">Privacy Policy</Link></li>
+              <li><Link to="/terms" onClick={scrollToTop} className="transition-colors hover:text-[#38BDF8]">Terms of Service</Link></li>
+              <li><Link to="/refund" onClick={scrollToTop} className="transition-colors hover:text-[#38BDF8]">Refund Policy</Link></li>
+              <li><Link to="/subprocessors" onClick={scrollToTop} className="transition-colors hover:text-[#38BDF8]">Subprocessors</Link></li>
+              <li><Link to="/data-deletion" onClick={scrollToTop} className="transition-colors hover:text-[#38BDF8]">Data Deletion</Link></li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => window.dispatchEvent(new CustomEvent('open-cookie-preferences'))}
+                  className="transition-colors hover:text-[#38BDF8] text-left cursor-pointer"
+                >
+                  Cookie Preferences
+                </button>
+              </li>
             </ul>
           </div>
 

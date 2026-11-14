@@ -4,6 +4,7 @@ import { useLocation } from 'react-router-dom';
 import { CreditCard, Check, Zap, Shield, Sparkles, Lock, X, FileText } from 'lucide-react';
 import api from '../lib/axios';
 import { useToast } from '../context/ToastContext';
+import { ConfirmModal } from '../components/ConfirmModal';
 
 
 const Billing: React.FC = () => {
@@ -15,6 +16,32 @@ const Billing: React.FC = () => {
   const { toast } = useToast();
 
   const [invoices, setInvoices] = useState<any[]>([]);
+  const [showCancelModal, setShowCancelModal] = useState(false);
+  const [isCancelling, setIsCancelling] = useState(false);
+
+  const handleCancelSubscription = async () => {
+    setIsCancelling(true);
+    try {
+      const res = await api.put('/Company/UpdatePlan', { plan: 'Free' });
+      if (res.data.Type === 'Success' || res.data.Type === 'S') {
+        toast.success('Your subscription has been cancelled. Your workspace has been transitioned to the Free tier.');
+        const storedUser = localStorage.getItem('user');
+        if (storedUser) {
+          const parsed = JSON.parse(storedUser);
+          if (parsed.company) parsed.company.plan = 'Free';
+          localStorage.setItem('user', JSON.stringify(parsed));
+        }
+        setShowCancelModal(false);
+        window.location.reload();
+      } else {
+        toast.error(res.data.Message || 'Failed to cancel subscription.');
+      }
+    } catch (err: any) {
+      toast.error(err.response?.data?.Message || 'An error occurred during cancellation.');
+    } finally {
+      setIsCancelling(false);
+    }
+  };
 
   useEffect(() => {
     if (location.state?.alert) {
@@ -312,10 +339,19 @@ const Billing: React.FC = () => {
               </dl>
               <p className="mt-3 text-[13px] text-ink-soft">We email you at 80% and 100% of your monthly allowance.</p>
 
-              <div className="mt-auto pt-6">
+              <div className="mt-auto pt-6 flex flex-wrap items-center justify-between gap-3">
                 <button onClick={() => setActiveTab('Plans')} className="btn btn-primary">
                   <Zap size={16} /> {currentPlan === 'Business' ? 'Compare plans' : 'Upgrade plan'}
                 </button>
+                {currentPlan !== 'Free' && (
+                  <button
+                    type="button"
+                    onClick={() => setShowCancelModal(true)}
+                    className="btn btn-quiet text-signal-stop hover:bg-signal-stop-tint"
+                  >
+                    Cancel subscription
+                  </button>
+                )}
               </div>
             </section>
 
@@ -455,8 +491,26 @@ const Billing: React.FC = () => {
               );
             })}
           </div>
+
+          <div className="mt-8 p-4 rounded-xl bg-porcelain border border-hairline text-center max-w-2xl mx-auto">
+            <p className="text-[13px] text-ink-soft leading-relaxed">
+              <strong>Billing Transparency:</strong> Subscriptions renew monthly on your billing date. Billed in INR. Exclusive of 18% GST (added at payment). You can cancel your subscription at any time with no cancellation penalty.
+            </p>
+          </div>
         </>
       )}
+
+      <ConfirmModal
+        isOpen={showCancelModal}
+        title="Cancel Subscription"
+        message={`Are you sure you want to cancel your ${currentPlan} subscription? Your paid features and quota will remain active until ${planExpiresAt ? formatDate(planExpiresAt) : 'the end of your current billing period'}, after which your account will smoothly transition to the Free tier with no further charges.`}
+        confirmText="Confirm Cancellation"
+        cancelText="Keep Subscription"
+        type="danger"
+        isLoading={isCancelling}
+        onConfirm={handleCancelSubscription}
+        onCancel={() => setShowCancelModal(false)}
+      />
     </div>
   );
 };

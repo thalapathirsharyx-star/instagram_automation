@@ -1,4 +1,4 @@
-import { Controller, Post, Body, UseGuards, Ip } from '@nestjs/common';
+import { Controller, Post, Get, Body, Query, Res, UseGuards, Ip } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { ResponseEnum } from '@Helper/Enum/ResponseEnum';
 import { ForgotPasswordModel, ResetPasswordModel, RegisterModel } from '@Model/Admin/User.model';
@@ -71,6 +71,51 @@ export class LoginController extends AuthBaseController {
   async ResendVerification(@Body() data: ResendVerificationModel) {
     const result = await this._AuthService.ResendVerificationEmail(data.email);
     return { Type: ResponseEnum.Success, Message: 'Verification email sent successfully', result };
+  }
+
+  @Get('Unsubscribe')
+  async UnsubscribeGet(@Query('email') email: string, @Res() res: any) {
+    if (!email) {
+      return res.status(400).send(`
+        <!DOCTYPE html>
+        <html>
+        <head><title>Unsubscribe - Flazly</title><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
+        <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; background: #09090b; color: #f4f4f5;">
+          <div style="max-width: 440px; padding: 32px; background: #18181b; border-radius: 12px; border: 1px solid #27272a; text-align: center;">
+            <h1 style="font-size: 20px; font-weight: 600; margin-bottom: 12px;">Missing Email</h1>
+            <p style="color: #a1a1aa; font-size: 14px; line-height: 1.5;">Invalid unsubscribe request. Please specify an email address or contact support.</p>
+          </div>
+        </body>
+        </html>
+      `);
+    }
+    const result = await this._AuthService.UnsubscribeMarketing(email);
+    return res.status(200).send(`
+      <!DOCTYPE html>
+      <html>
+      <head><title>Unsubscribed - Flazly</title><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
+      <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; background: #09090b; color: #f4f4f5;">
+        <div style="max-width: 460px; padding: 36px; background: #18181b; border-radius: 12px; border: 1px solid #27272a; text-align: center;">
+          <div style="width: 48px; height: 48px; border-radius: 50%; background: rgba(16,185,129,0.15); border: 1px solid rgba(16,185,129,0.3); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 16px;">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg>
+          </div>
+          <h1 style="font-size: 22px; font-weight: 600; margin-bottom: 8px;">Unsubscribed</h1>
+          <p style="color: #a1a1aa; font-size: 14px; line-height: 1.6; margin-bottom: 20px;">
+            <strong>${result.email}</strong> has been removed from all marketing and promotional communications.
+          </p>
+          <p style="color: #71717a; font-size: 12px; line-height: 1.5;">
+            Transactional emails regarding account security, password resets, and critical billing notifications will still be delivered.
+          </p>
+        </div>
+      </body>
+      </html>
+    `);
+  }
+
+  @Post('Unsubscribe')
+  async UnsubscribePost(@Body() data: { email: string }) {
+    const result = await this._AuthService.UnsubscribeMarketing(data.email);
+    return { Type: ResponseEnum.Success, Message: result.message, result };
   }
 
   @Post('ForgotPassword')

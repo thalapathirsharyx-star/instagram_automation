@@ -107,6 +107,21 @@ export class RegisterModel {
   @ApiProperty({ required: true })
   @Type(() => String)
   password: string;
+
+  @ApiProperty({ required: false, default: true })
+  terms_accepted?: boolean;
+
+  @ApiProperty({ required: false, default: true })
+  privacy_accepted?: boolean;
+
+  @ApiProperty({ required: false, default: false })
+  marketing_consent?: boolean;
+
+  @ApiProperty({ required: false })
+  terms_version?: string;
+
+  @ApiProperty({ required: false })
+  privacy_version?: string;
 }
 
 

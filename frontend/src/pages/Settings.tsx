@@ -16,7 +16,8 @@ import {
   Mail,
   Trash2,
   Webhook,
-  ChevronRight
+  ChevronRight,
+  Download
 } from 'lucide-react';
 import { useToast } from '../context/ToastContext';
 import { ConfirmModal } from '../components/ConfirmModal';
@@ -129,6 +130,32 @@ const Settings: React.FC = () => {
   const [connectionDetails, setConnectionDetails] = useState<{ name: string, id: string } | null>(null);
   const [profileEmail, setProfileEmail] = useState(user?.email || '');
   const [isUpdatingProfile, setIsUpdatingProfile] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
+
+  const handleExportData = async () => {
+    setIsExporting(true);
+    try {
+      const res = await api.get('/User/ExportPersonalData');
+      if (res.data?.Type === 'S' || res.data?.Data) {
+        const jsonString = `data:text/json;charset=utf-8,${encodeURIComponent(
+          JSON.stringify(res.data.Data, null, 2)
+        )}`;
+        const downloadAnchor = document.createElement('a');
+        downloadAnchor.setAttribute('href', jsonString);
+        downloadAnchor.setAttribute('download', `flazly_data_export_${new Date().toISOString().split('T')[0]}.json`);
+        document.body.appendChild(downloadAnchor);
+        downloadAnchor.click();
+        downloadAnchor.remove();
+        toast.success('Your data export has been downloaded.');
+      } else {
+        toast.error('Failed to export data.');
+      }
+    } catch (err: any) {
+      toast.error('Failed to export data. Please try again.');
+    } finally {
+      setIsExporting(false);
+    }
+  };
 
   const handleUpdateProfile = async () => {
     if (!profileEmail) {
@@ -549,6 +576,26 @@ const Settings: React.FC = () => {
                     className="field"
                   />
                 </SettingRow>
+              </SettingsSection>
+
+              <SettingsSection title="Data privacy & portability" icon={Download} description="Download a copy of your personal data and workspace records.">
+                <div className="flex flex-col gap-4 py-5 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0">
+                    <p className="text-[14px] font-medium text-ink">Export personal and workspace data</p>
+                    <p className="mt-0.5 max-w-[52ch] text-[13px] text-ink-soft">
+                      Generate and download a complete JSON file containing your user profile, consent audit trail, company settings, and lead metadata in compliance with GDPR Art. 15 and CCPA.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleExportData}
+                    disabled={isExporting}
+                    className="btn btn-secondary btn-sm shrink-0"
+                  >
+                    <Download size={14} />
+                    {isExporting ? 'Exporting…' : 'Export My Data'}
+                  </button>
+                </div>
               </SettingsSection>
 
               <SettingsSection title="Danger zone" icon={Trash2} description="Irreversible actions on this workspace." tone="danger">

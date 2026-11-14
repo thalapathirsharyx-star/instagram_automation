@@ -1,5 +1,6 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { company as CompanyTable } from '@Database/Table/Admin/company';
+import { error_log } from '@Database/Table/Admin/error_log';
 import { IsNull, Not, LessThan } from 'typeorm';
 import { instagram_lead } from '@Database/Table/CRM/instagram_lead';
 import { instagram_message } from '@Database/Table/CRM/instagram_message';
@@ -21,6 +22,7 @@ export class TokenMonitorService implements OnModuleInit {
   private readonly TOKEN_CHECK_INTERVAL = 6 * 60 * 60 * 1000; // Every 6 hours
   private readonly USAGE_RESET_INTERVAL = 60 * 60 * 1000;      // Every 1 hour
   private readonly FOLLOW_UP_INTERVAL = 30 * 60 * 1000;      // Every 30 minutes
+  private readonly RETENTION_CHECK_INTERVAL = 24 * 60 * 60 * 1000; // Once a day
 
   onModuleInit() {
     console.log('[TOKEN MONITOR] Service initialized. Starting background checks...');
@@ -29,10 +31,27 @@ export class TokenMonitorService implements OnModuleInit {
     this.checkAllTokens();
     this.resetMonthlyUsage();
     this.processAutoFollowUps();
+    this.purgeExpiredLogs();
 
     setInterval(() => this.checkAllTokens(), this.TOKEN_CHECK_INTERVAL);
     setInterval(() => this.resetMonthlyUsage(), this.USAGE_RESET_INTERVAL);
     setInterval(() => this.processAutoFollowUps(), this.FOLLOW_UP_INTERVAL);
+    setInterval(() => this.purgeExpiredLogs(), this.RETENTION_CHECK_INTERVAL);
+  }
+
+  /**
+   * Data Retention Limit: Automatically prunes diagnostic error logs older than 30 days.
+   */
+  private async purgeExpiredLogs() {
+    try {
+      const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+      const res = await error_log.delete({ created_on: LessThan(thirtyDaysAgo) });
+      if (res && res.affected && res.affected > 0) {
+        console.log(`[RETENTION] Purged ${res.affected} diagnostic error log(s) older than 30 days.`);
+      }
+    } catch (err: any) {
+      console.warn('[RETENTION] Log purge check skipped or failed:', err.message);
+    }
   }
 
   /**

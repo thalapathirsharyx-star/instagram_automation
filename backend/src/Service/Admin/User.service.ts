@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { user } from '@Database/Table/Admin/user';
 import { user_role } from '@Database/Table/Admin/user_role';
+import { company } from '@Database/Table/Admin/company';
+import { knowledge_base } from '@Database/Table/CRM/knowledge_base';
+import { instagram_lead } from '@Database/Table/CRM/instagram_lead';
 import { RandomValue } from '@Helper/Common.helper';
 import { ChangePasswordModel, ResetPasswordModel, UserModel } from '@Model/Admin/User.model';
 import { Not } from 'typeorm';
@@ -195,5 +198,79 @@ export class UserService {
     );
 
     return _UserData;
+  }
+
+  async ExportUserData(userId: string, companyId?: string): Promise<any> {
+    const userData = await user.findOne({
+      where: { id: userId },
+      relations: ['user_role', 'company']
+    });
+
+    if (!userData) {
+      throw new Error('User not found');
+    }
+
+    const exportPayload: any = {
+      export_generated_at: new Date().toISOString(),
+      user_profile: {
+        id: userData.id,
+        first_name: userData.first_name,
+        last_name: userData.last_name,
+        email: userData.email,
+        mobile: userData.mobile,
+        role: userData.user_role?.name || userData.user_role?.code,
+        two_factor_enabled: userData.two_factor_enabled,
+        is_verified: userData.is_verified,
+        created_at: userData.created_on,
+        compliance_records: {
+          terms_accepted_at: userData.terms_accepted_at,
+          terms_version: userData.terms_version,
+          privacy_accepted_at: userData.privacy_accepted_at,
+          privacy_version: userData.privacy_version,
+          marketing_consent: userData.marketing_consent,
+          marketing_consent_at: userData.marketing_consent_at,
+          marketing_unsubscribed_at: userData.marketing_unsubscribed_at
+        }
+      }
+    };
+
+    if (companyId) {
+      const companyData = await company.findOne({ where: { id: companyId } });
+      if (companyData) {
+        exportPayload.workspace = {
+          name: companyData.name,
+          email: companyData.email,
+          plan: companyData.plan,
+          created_at: companyData.created_on,
+          timezone: companyData.timezone,
+          instagram_connected: !!companyData.instagram_business_id,
+          instagram_page_id: companyData.instagram_page_id,
+        };
+      }
+
+      const kbItems = await knowledge_base.find({ where: { company_id: companyId } });
+      exportPayload.knowledge_base = kbItems.map(kb => ({
+        id: kb.id,
+        type: kb.type,
+        question: kb.question,
+        answer: kb.answer,
+        fact: kb.fact,
+        created_at: kb.created_on
+      }));
+
+      const leadItems = await instagram_lead.find({ where: { company_id: companyId } });
+      exportPayload.leads_summary = leadItems.map(l => ({
+        id: l.id,
+        username: l.username,
+        lead_status: l.lead_status,
+        score: l.lead_score,
+        intent: l.intent,
+        tags: l.tags,
+        notes: l.notes,
+        created_at: l.created_on
+      }));
+    }
+
+    return exportPayload;
   }
 }

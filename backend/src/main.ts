@@ -52,12 +52,12 @@ async function bootstrap() {
   app.useGlobalPipes(new ValidationPipe({ transform: true }));
   app.useGlobalFilters(new ExceptionHelper());
   const config = new DocumentBuilder()
-    .setTitle('Jewel Stock')
+    .setTitle('Flazly API')
     .addBearerAuth()
-    .setDescription('Jewel Stock API Description')
+    .setDescription('Flazly Instagram Sales Agent & CRM API Documentation')
     .setVersion('1.0')
     .setExternalDoc('Postman Collection', '/swagger-json')
-    .setContact("Jewel Stock", "https://Demo", "Demo@Demo")
+    .setContact("Flazly Compliance", "https://flazly.com", "app.flazly@gmail.com")
     .build();
   const document = SwaggerModule.createDocument(app, config);
   SwaggerModule.setup('swagger', app, document, { swaggerOptions: { tagsSorter: 'alpha', enableSearch: true } });

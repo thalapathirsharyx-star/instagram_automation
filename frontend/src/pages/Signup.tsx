@@ -40,6 +40,9 @@ const Signup: React.FC = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<SignupErrors>({});
+  const [agreeToTerms, setAgreeToTerms] = useState(false);
+  const [marketingConsent, setMarketingConsent] = useState(false);
+  const [termsError, setTermsError] = useState<string | null>(null);
 
   const { login } = useAuth();
   const navigate = useNavigate();
@@ -203,6 +206,13 @@ const Signup: React.FC = () => {
       return;
     }
 
+    if (!agreeToTerms) {
+      setTermsError('You must agree to the Terms of Service and Privacy Policy to create an account.');
+      document.getElementById('agreeToTerms')?.focus();
+      return;
+    }
+    setTermsError(null);
+
     setIsLoading(true);
     setMessage(null);
 
@@ -211,7 +221,12 @@ const Signup: React.FC = () => {
         first_name: formData.firstName,
         company_name: formData.companyName,
         email: formData.email,
-        password: formData.password
+        password: formData.password,
+        terms_accepted: true,
+        privacy_accepted: true,
+        marketing_consent: marketingConsent,
+        terms_version: '2026.1',
+        privacy_version: '2026.1'
       });
 
       if (response.data.Type === 'S') {
@@ -421,7 +436,51 @@ const Signup: React.FC = () => {
           )}
         </div>
 
-        <button type="submit" className="btn btn-primary btn-lg btn-block group !mt-6" disabled={isLoading} aria-busy={isLoading || undefined}>
+        {/* Compliance & Consent Checkboxes (Un-preselected, mandatory legal acceptance & optional marketing) */}
+        <div className="space-y-3 pt-3">
+          <label className="flex items-start gap-3 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              id="agreeToTerms"
+              checked={agreeToTerms}
+              onChange={(e) => {
+                setAgreeToTerms(e.target.checked);
+                if (e.target.checked) setTermsError(null);
+              }}
+              required
+              aria-required="true"
+              aria-invalid={termsError ? true : undefined}
+              className="mt-0.5 h-4 w-4 rounded border-hairline accent-viridian cursor-pointer shrink-0"
+            />
+            <span className="text-[13px] leading-snug text-ink-soft">
+              I certify that I am at least 18 years old and I agree to the{' '}
+              <Link to="/terms" target="_blank" rel="noopener noreferrer" className="auth-link font-medium text-ink underline">Terms of Service</Link>{' '}
+              and{' '}
+              <Link to="/privacy" target="_blank" rel="noopener noreferrer" className="auth-link font-medium text-ink underline">Privacy Policy</Link>.
+              <span className="text-signal-stop ml-0.5" aria-hidden="true">*</span>
+            </span>
+          </label>
+          {termsError && (
+            <p className="field-error flex items-center gap-1.5 text-xs text-signal-stop font-medium">
+              <AlertCircle size={14} /> {termsError}
+            </p>
+          )}
+
+          <label className="flex items-start gap-3 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              id="marketingConsent"
+              checked={marketingConsent}
+              onChange={(e) => setMarketingConsent(e.target.checked)}
+              className="mt-0.5 h-4 w-4 rounded border-hairline accent-viridian cursor-pointer shrink-0"
+            />
+            <span className="text-[13px] leading-snug text-ink-soft">
+              (Optional) Send me product updates, automation tips, and occasional promotional offers via email. You can unsubscribe at any time.
+            </span>
+          </label>
+        </div>
+
+        <button type="submit" className="btn btn-primary btn-lg btn-block group !mt-5" disabled={isLoading} aria-busy={isLoading || undefined}>
           {isLoading ? (
             <>
               <Loader2 size={18} className="animate-spin" />
@@ -435,11 +494,6 @@ const Signup: React.FC = () => {
           )}
         </button>
 
-        <p className="text-center text-[13px] leading-relaxed text-ink-soft">
-          By signing up, you agree to our{' '}
-          <Link to="/terms" className="auth-link font-medium">Terms</Link> and{' '}
-          <Link to="/privacy" className="auth-link font-medium">Privacy Policy</Link>.
-        </p>
       </form>
 
       <div className="auth-divider" role="separator">or sign up with</div>

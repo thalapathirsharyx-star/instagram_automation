@@ -18,8 +18,9 @@ const toneInPrompt = (prompt: string) =>
 
 const guardrails = [
   { label: 'Persona', body: <>Give the agent a name, role, and specific vocabulary to use.</>, tone: 'is-neutral' },
+  { label: 'Transparency', body: <>Disclose AI involvement where appropriate (e.g. &quot;Hi! I am the automated assistant for [Brand]&quot;) to ensure transparent customer communication.</>, tone: 'is-neutral' },
   { label: 'Empathy', body: <>Instruct the AI to mirror the customer's language.</>, tone: 'is-neutral' },
-  { label: 'Restrictions', body: <>Say plainly what the AI <strong className="font-semibold text-signal-stop">cannot</strong> do (e.g. "Never promise refunds").</>, tone: 'is-stop' },
+  { label: 'Restrictions', body: <>Say plainly what the AI <strong className="font-semibold text-signal-stop">cannot</strong> do (e.g. "Never promise refunds without manager review").</>, tone: 'is-stop' },
 ];
 
 const AISettings: React.FC = () => {

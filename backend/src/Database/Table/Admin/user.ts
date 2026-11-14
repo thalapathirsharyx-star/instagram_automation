@@ -68,4 +68,25 @@ export class user extends BaseTable {
 
   @Column({ type: 'integer', default: 0 })
   failed_login_count: number;
+
+  @Column({ type: 'timestamp with time zone', nullable: true })
+  terms_accepted_at: Date;
+
+  @Column({ type: 'varchar', length: 32, nullable: true })
+  terms_version: string;
+
+  @Column({ type: 'timestamp with time zone', nullable: true })
+  privacy_accepted_at: Date;
+
+  @Column({ type: 'varchar', length: 32, nullable: true })
+  privacy_version: string;
+
+  @Column({ type: 'boolean', default: false })
+  marketing_consent: boolean;
+
+  @Column({ type: 'timestamp with time zone', nullable: true })
+  marketing_consent_at: Date;
+
+  @Column({ type: 'timestamp with time zone', nullable: true })
+  marketing_unsubscribed_at: Date;
 }

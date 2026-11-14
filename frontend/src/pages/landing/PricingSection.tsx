@@ -98,10 +98,13 @@ export const PricingSection: React.FC = () => {
                       <p className="text-xs text-zinc-400 font-medium leading-relaxed">{tier.desc}</p>
                     </div>
 
-                    <div className="flex items-baseline gap-1 mb-4">
+                    <div className="flex items-baseline gap-1 mb-1">
                       <span className="text-4xl font-bold text-white">{tier.price}</span>
                       <span className="text-sm font-bold text-zinc-400">/mo</span>
                     </div>
+                    <p className="text-[11px] text-zinc-500 font-medium mb-4">
+                      {tier.name === 'Free' ? 'Free forever' : 'Billed monthly (+ applicable GST)'}
+                    </p>
 
                     <div className="mb-8 border-b border-white/5 pb-6">
                       <span className="text-lg font-bold text-[#38BDF8] tabular-nums">{tier.volume}</span>
@@ -132,6 +135,16 @@ export const PricingSection: React.FC = () => {
               </div>
             </motion.div>
           ))}
+        </div>
+
+        {/* Subscription Transparency Disclosure */}
+        <div className="mt-12 p-5 rounded-2xl bg-zinc-100 dark:bg-[#18181b]/60 border border-zinc-200 dark:border-zinc-800 text-center max-w-2xl mx-auto">
+          <p className="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed font-inter">
+            <strong className="text-zinc-900 dark:text-white">Fair Pricing & Auto-Renewal:</strong> 14-day free trial requires no credit card. Paid subscriptions renew monthly and can be cancelled at any time from your Billing settings without fees. Read our{' '}
+            <a href="/refund" className="text-sky-500 dark:text-sky-400 hover:underline">
+              Refund & Cancellation Policy
+            </a>.
+          </p>
         </div>
       </div>
     </section>
