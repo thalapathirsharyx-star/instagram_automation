@@ -68,6 +68,19 @@ describe('InstagramService comment trigger validation', () => {
     await expect(create({ keyword: 'PRICE', replyMessage: 'x'.repeat(1001) })).rejects.toMatchObject({ status: 400 });
   });
 
+  it('stores an optional public reply, trimmed, and null when left empty', async () => {
+    const withReply = await create({ keyword: 'PRICE', replyMessage: 'hi', publicReply: '  Sent you a DM  ' });
+    expect(withReply.Data.public_reply_message).toBe('Sent you a DM');
+
+    const without = await create({ keyword: 'LINK', replyMessage: 'hi', publicReply: '   ' });
+    expect(without.Data.public_reply_message).toBeNull();
+  });
+
+  it('rejects a public reply that is too long', async () => {
+    await expect(create({ keyword: 'PRICE', replyMessage: 'hi', publicReply: 'x'.repeat(301) }))
+      .rejects.toMatchObject({ status: 400 });
+  });
+
   it('rejects a keyword already used on an overlapping post', async () => {
     (comment_trigger.find as jest.Mock).mockResolvedValue([{ id: 't1', keyword: 'PRICE, LINK', media_id: null }]);
     await expect(create({ keyword: 'link', replyMessage: 'hi' })).rejects.toMatchObject({ status: 409 });

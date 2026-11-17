@@ -27,6 +27,12 @@ export class comment_trigger extends BaseTable {
   @Column({ type: 'text' })
   reply_message: string;
 
+  // Optional public reply posted under the comment after the DM succeeds
+  // (e.g. "Sent you a DM 📩"); null = DM only.
+  // Added by deployment/migrations/005_comment_trigger_public_reply.sql.
+  @Column({ type: 'text', nullable: true })
+  public_reply_message: string | null;
+
   @Column({ type: 'boolean', default: true })
   is_active: boolean;
 }

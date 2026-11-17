@@ -13,11 +13,13 @@ interface CommentTrigger {
   postTitle: string;
   keyword: string;
   replyMessage: string;
+  publicReply: string;
   isActive: boolean;
 }
 
 // Mirrors the backend limits in Instagram.service.ts (validateCommentTrigger).
 const MAX_MESSAGE = 1000;
+const MAX_PUBLIC_REPLY = 300;
 const MAX_KEYWORD = 50;
 const ALL_POSTS = '';
 
@@ -27,6 +29,7 @@ interface CommentTriggerRow {
   post_title: string;
   keyword: string;
   reply_message: string;
+  public_reply_message?: string | null;
   is_active: boolean;
 }
 
@@ -36,6 +39,7 @@ const fromApi = (item: CommentTriggerRow): CommentTrigger => ({
   postTitle: item.post_title,
   keyword: item.keyword,
   replyMessage: item.reply_message,
+  publicReply: item.public_reply_message ?? '',
   isActive: item.is_active,
 });
 
@@ -69,6 +73,7 @@ const CommentTriggers: React.FC<{ isConnected: boolean }> = ({ isConnected }) =>
   const [mediaId, setMediaId] = useState(ALL_POSTS);
   const [keyword, setKeyword] = useState('');
   const [message, setMessage] = useState('');
+  const [publicReply, setPublicReply] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -115,14 +120,17 @@ const CommentTriggers: React.FC<{ isConnected: boolean }> = ({ isConnected }) =>
     setMediaId(ALL_POSTS);
     setKeyword('');
     setMessage('');
+    setPublicReply('');
     setFormError(null);
   };
 
   const keywords = parseKeywords(keyword);
   const keywordTooLong = keywords.some((k) => k.length > MAX_KEYWORD);
   const messageTooLong = message.trim().length > MAX_MESSAGE;
+  const publicReplyTooLong = publicReply.trim().length > MAX_PUBLIC_REPLY;
   const atLimit = !editingId && limit !== null && triggers.length >= limit;
-  const canSubmit = keywords.length > 0 && message.trim().length > 0 && !keywordTooLong && !messageTooLong && !atLimit;
+  const canSubmit =
+    keywords.length > 0 && message.trim().length > 0 && !keywordTooLong && !messageTooLong && !publicReplyTooLong && !atLimit;
 
   const selectedPost = posts.find((p) => p.id === mediaId);
   // A trigger being edited may point at a post that is no longer in the recent list.
@@ -142,6 +150,7 @@ const CommentTriggers: React.FC<{ isConnected: boolean }> = ({ isConnected }) =>
     const payload = {
       keyword: keywords.join(', '),
       replyMessage: message.trim(),
+      publicReply: publicReply.trim(),
       mediaId: mediaId || null,
       postTitle: selectedPost ? postLabel(selectedPost) : orphanPost?.postTitle,
     };
@@ -173,6 +182,7 @@ const CommentTriggers: React.FC<{ isConnected: boolean }> = ({ isConnected }) =>
     setMediaId(t.mediaId || ALL_POSTS);
     setKeyword(t.keyword);
     setMessage(t.replyMessage);
+    setPublicReply(t.publicReply);
     setFormError(null);
     formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     window.setTimeout(() => document.getElementById('trigger-keyword')?.focus({ preventScroll: true }), 300);
@@ -327,6 +337,29 @@ const CommentTriggers: React.FC<{ isConnected: boolean }> = ({ isConnected }) =>
                 </p>
               </div>
 
+              <div>
+                <label htmlFor="trigger-public-reply" className="field-label">
+                  Public reply under the comment <span className="font-normal text-ink-faint">(optional)</span>
+                </label>
+                <input
+                  id="trigger-public-reply"
+                  type="text"
+                  value={publicReply}
+                  onChange={(e) => setPublicReply(e.target.value)}
+                  placeholder="e.g. Sent you a DM 📩"
+                  className="field"
+                  aria-invalid={publicReplyTooLong || undefined}
+                  aria-describedby="trigger-public-reply-hint"
+                />
+                <p
+                  id="trigger-public-reply-hint"
+                  className={`flex justify-between gap-3 ${publicReplyTooLong ? 'field-error' : 'field-hint'}`}
+                >
+                  <span>Everyone can see this. Posted only after the DM is sent. Leave empty to send the DM only.</span>
+                  <span className="shrink-0 tabular-nums">{publicReply.trim().length} / {MAX_PUBLIC_REPLY}</span>
+                </p>
+              </div>
+
               {formError && (
                 <p className="field-error flex items-center gap-1.5" role="alert">
                   <AlertCircle size={14} className="shrink-0" /> {formError}
@@ -429,6 +462,11 @@ const CommentTriggers: React.FC<{ isConnected: boolean }> = ({ isConnected }) =>
                       <p className={`whitespace-pre-wrap break-words text-[14px] text-ink ${isOpen ? '' : 'line-clamp-2'}`}>
                         <span className="mr-1 text-ink-faint">Sends</span>{t.replyMessage}
                       </p>
+                      {t.publicReply && (
+                        <p className="break-words text-[13px] text-ink-soft">
+                          <span className="mr-1 text-ink-faint">Replies publicly</span>{t.publicReply}
+                        </p>
+                      )}
                       {isLong && (
                         <button type="button" className="text-[13px] font-medium text-viridian" onClick={() => toggleExpanded(t.id)} aria-expanded={isOpen}>
                           {isOpen ? 'Show less' : 'Show full message'}
@@ -482,6 +520,7 @@ const CommentTriggers: React.FC<{ isConnected: boolean }> = ({ isConnected }) =>
         </p>
         <ul className="notice-body mt-2 list-disc space-y-1.5 pl-4 leading-relaxed">
           <li>Someone comments a keyword on your post, and they get your message as a private DM.</li>
+          <li>Optionally, a short public reply is posted under their comment once the DM is sent.</li>
           <li>A trigger for a specific post wins over an "all posts" trigger with the same keyword.</li>
           <li>Instagram only allows one private reply per comment, within 7 days of the comment.</li>
           <li>Turning auto-reply off in Advanced logic pauses comment triggers too.</li>

@@ -17,6 +17,8 @@ const MAX_TRIGGER_KEYWORDS = 10;
 const MAX_TRIGGER_KEYWORD_LENGTH = 50;
 // Instagram rejects messages longer than 1000 characters.
 const MAX_TRIGGER_MESSAGE_LENGTH = 1000;
+// Public replies are meant to be one short line ("Sent you a DM 📩"), not the answer.
+const MAX_TRIGGER_PUBLIC_REPLY_LENGTH = 300;
 import { MoreThan } from 'typeorm';
 import { MailerService } from './Mailer.service';
 import { Redis } from 'ioredis';
@@ -1451,6 +1453,12 @@ export class InstagramService {
       throw new BadRequestException(`Instagram messages can be at most ${MAX_TRIGGER_MESSAGE_LENGTH} characters.`);
     }
 
+    // Optional; empty means the trigger only sends the DM.
+    const publicReply = typeof data?.publicReply === 'string' ? data.publicReply.trim() : '';
+    if (publicReply.length > MAX_TRIGGER_PUBLIC_REPLY_LENGTH) {
+      throw new BadRequestException(`Public replies can be at most ${MAX_TRIGGER_PUBLIC_REPLY_LENGTH} characters.`);
+    }
+
     const rawMediaId = data?.mediaId ? String(data.mediaId).trim() : '';
     if (rawMediaId && !/^\d{1,40}$/.test(rawMediaId)) throw new BadRequestException('Choose a valid post.');
     const mediaId = rawMediaId || null;
@@ -1470,7 +1478,14 @@ export class InstagramService {
       }
     }
 
-    return { keyword: keywords.join(', '), replyMessage, mediaId, postTitle, existingCount: existing.length };
+    return {
+      keyword: keywords.join(', '),
+      replyMessage,
+      publicReply: publicReply || null,
+      mediaId,
+      postTitle,
+      existingCount: existing.length
+    };
   }
 
   /** How many comment triggers the workspace's plan allows. */
@@ -1495,6 +1510,7 @@ export class InstagramService {
     trigger.post_title = valid.postTitle;
     trigger.keyword = valid.keyword;
     trigger.reply_message = valid.replyMessage;
+    trigger.public_reply_message = valid.publicReply;
     trigger.is_active = true;
     trigger.created_by_id = '00000000-0000-0000-0000-000000000000';
     trigger.created_on = new Date();
@@ -1510,6 +1526,7 @@ export class InstagramService {
     trigger.post_title = valid.postTitle;
     trigger.keyword = valid.keyword;
     trigger.reply_message = valid.replyMessage;
+    trigger.public_reply_message = valid.publicReply;
     trigger.updated_on = new Date();
     await trigger.save();
     return { Success: true, Data: trigger };
@@ -1607,6 +1624,27 @@ export class InstagramService {
         metaError ? `${metaError.code}/${metaError.error_subcode ?? '-'} ${metaError.message}` : err.message
       );
       return;
+    }
+
+    // Optional public reply under the comment ("Sent you a DM 📩"). Only after the DM
+    // succeeded, so it never claims a DM that was not delivered. Our reply comes back as
+    // a `comments` event from our own account and is skipped at the top of this method.
+    // A failure here must not undo the DM or skip the CRM record below.
+    if (matchedTrigger.public_reply_message) {
+      try {
+        await axios.post(
+          `https://graph.facebook.com/${GRAPH_VERSION}/${commentId}/replies`,
+          null,
+          { params: { message: matchedTrigger.public_reply_message, access_token: company.instagram_access_token } }
+        );
+        console.log(`[COMMENT WEBHOOK] Public reply posted under comment ${commentId}.`);
+      } catch (err: any) {
+        const metaError = err.response?.data?.error;
+        console.error(
+          `[COMMENT WEBHOOK ERROR] Public reply failed for comment ${commentId}:`,
+          metaError ? `${metaError.code}/${metaError.error_subcode ?? '-'} ${metaError.message}` : err.message
+        );
+      }
     }
 
     // Save user interaction as lead & message history in CRM

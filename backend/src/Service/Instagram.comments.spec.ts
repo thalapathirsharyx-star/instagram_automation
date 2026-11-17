@@ -149,6 +149,54 @@ describe('InstagramService comment webhook handling', () => {
     expect(saveSpy).not.toHaveBeenCalled();
   });
 
+  describe('public reply under the comment', () => {
+    const withPublicReply = () =>
+      (comment_trigger.find as jest.Mock).mockResolvedValue([
+        { id: 't1', keyword: 'PRICE', reply_message: 'Price is 999', public_reply_message: 'Sent you a DM 📩', is_active: true }
+      ]);
+
+    it('posts the public reply after the DM succeeds', async () => {
+      withPublicReply();
+      await service.processIncomingComment(comment(), 'IG_BIZ_1');
+
+      const urls = mockedAxios.post.mock.calls.map(c => String(c[0]));
+      expect(urls).toHaveLength(2);
+      expect(urls[0]).toContain('/me/messages');
+      expect(urls[1]).toContain('/COMMENT_1/replies');
+      expect(mockedAxios.post.mock.calls[1][2]).toMatchObject({ params: { message: 'Sent you a DM 📩' } });
+    });
+
+    it('never posts the DM text publicly', async () => {
+      withPublicReply();
+      await service.processIncomingComment(comment(), 'IG_BIZ_1');
+      expect(JSON.stringify(mockedAxios.post.mock.calls[1])).not.toContain('Price is 999');
+    });
+
+    it('does not post a public reply when the DM failed', async () => {
+      // "Sent you a DM" would be false if the DM never went out.
+      withPublicReply();
+      mockedAxios.post.mockRejectedValueOnce(new Error('dm refused'));
+      await service.processIncomingComment(comment(), 'IG_BIZ_1');
+      expect(mockedAxios.post).toHaveBeenCalledTimes(1);
+    });
+
+    it('still records the conversation when the public reply fails', async () => {
+      withPublicReply();
+      mockedAxios.post
+        .mockResolvedValueOnce({ data: {} } as any)
+        .mockRejectedValueOnce(new Error('reply refused'));
+      const saveSpy = instagram_message.prototype.save as jest.Mock;
+
+      await service.processIncomingComment(comment(), 'IG_BIZ_1');
+      expect(saveSpy).toHaveBeenCalled();
+    });
+
+    it('posts nothing publicly when the trigger has no public reply', async () => {
+      await service.processIncomingComment(comment(), 'IG_BIZ_1');
+      expect(mockedAxios.post).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('does not reply when the workspace has auto-reply switched off', async () => {
     (CompanyTable.findOne as jest.Mock).mockResolvedValue({ ...CONNECTED_COMPANY, auto_reply_enabled: false });
     await service.processIncomingComment(comment(), 'IG_BIZ_1');
