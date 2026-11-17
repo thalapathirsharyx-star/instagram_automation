@@ -24,14 +24,13 @@ function fakeRedis() {
 function wireGraph(overrides: {
   debugToken?: any;
   pages?: any[];
-  accountType?: string | null;
   grantedScopes?: string[];
   subscribeResult?: any;
   subscribeError?: Error;
 } = {}) {
   const granted = overrides.grantedScopes ?? REQUIRED_SCOPES;
 
-  mockedAxios.get.mockImplementation(async (url: string, config?: any) => {
+  mockedAxios.get.mockImplementation(async (url: string) => {
     if (url.includes('/debug_token')) {
       // Both the connect-time app check and findMissingScopes hit this endpoint.
       return {
@@ -54,16 +53,6 @@ function wireGraph(overrides: {
     }
     if (url.endsWith('/me')) {
       return { data: { id: 'FB_USER_1' } } as any;
-    }
-    // Account eligibility lookup on the IG business id.
-    if (config?.params?.fields?.includes('account_type')) {
-      return {
-        data: {
-          id: 'IG_BIZ_1',
-          username: 'acme',
-          account_type: overrides.accountType === null ? undefined : (overrides.accountType ?? 'BUSINESS')
-        }
-      } as any;
     }
     return { data: {} } as any;
   });
@@ -197,9 +186,19 @@ describe('InstagramService.linkInstagramAccount', () => {
       expect(call![2]).toMatchObject({
         params: expect.objectContaining({ subscribed_fields: WEBHOOK_FIELDS.join(',') })
       });
-      // Must include messages and messaging_postbacks for DM delivery.
-      expect(call![2].params.subscribed_fields).toContain('messages');
-      expect(call![2].params.subscribed_fields).toContain('messaging_postbacks');
+      expect(call![2].params.subscribed_fields).toBeTruthy();
+    });
+
+    it('never subscribes to Messenger Page fields that need pages_messaging', async () => {
+      // Page `messages`/`messaging_postbacks` require pages_messaging, which this app does
+      // not request; Meta rejects the whole call with (#200) and no events arrive.
+      wireGraph();
+      await service.linkInstagramAccount('company-1', 'USER_TOKEN');
+
+      const call = mockedAxios.post.mock.calls.find(c => String(c[0]).includes('/subscribed_apps'));
+      const fields = String(call![2].params.subscribed_fields).split(',');
+      expect(fields).not.toContain('messages');
+      expect(fields).not.toContain('messaging_postbacks');
     });
 
     it('warns when Meta rejects the subscription instead of swallowing it', async () => {
@@ -220,7 +219,7 @@ describe('InstagramService.linkInstagramAccount', () => {
     });
   });
 
-  describe('permission and eligibility reporting', () => {
+  describe('permission reporting', () => {
     it('reports permissions the user did not grant', async () => {
       wireGraph({ grantedScopes: ['instagram_basic', 'pages_show_list'] });
       const res = await service.linkInstagramAccount('company-1', 'USER_TOKEN');
@@ -228,33 +227,6 @@ describe('InstagramService.linkInstagramAccount', () => {
       expect(res.Data.missing_scopes).toContain('pages_manage_metadata');
       expect(res.Data.missing_scopes).toContain('instagram_manage_comments');
       expect(res.Data.warnings.join(' ')).toContain('Missing Meta permissions');
-    });
-
-    it('accepts a BUSINESS account without complaint', async () => {
-      wireGraph({ accountType: 'BUSINESS' });
-      const res = await service.linkInstagramAccount('company-1', 'USER_TOKEN');
-      expect(res.Data.warnings).toEqual([]);
-    });
-
-    it('accepts a MEDIA_CREATOR account', async () => {
-      wireGraph({ accountType: 'MEDIA_CREATOR' });
-      const res = await service.linkInstagramAccount('company-1', 'USER_TOKEN');
-      expect(res.Data.warnings).toEqual([]);
-    });
-
-    it('warns when the linked account is not a professional account', async () => {
-      wireGraph({ accountType: 'PERSONAL' });
-      const res = await service.linkInstagramAccount('company-1', 'USER_TOKEN');
-
-      expect(res.Data.warnings.join(' ')).toContain('PERSONAL');
-      expect(res.Data.warnings.join(' ')).toContain('Business or Creator');
-    });
-
-    it('does not complain when Meta omits account_type', async () => {
-      // Absence of the field is not evidence of ineligibility.
-      wireGraph({ accountType: null });
-      const res = await service.linkInstagramAccount('company-1', 'USER_TOKEN');
-      expect(res.Data.warnings).toEqual([]);
     });
   });
 

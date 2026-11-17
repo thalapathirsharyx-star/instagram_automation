@@ -35,11 +35,17 @@ import { ProductCatalogService } from './ProductCatalog.service';
 export const GRAPH_VERSION = process.env.META_GRAPH_VERSION || 'v21.0';
 
 /**
- * Webhook fields this integration depends on, for POST /{page-id}/subscribed_apps.
- * Note: Instagram `comments` is an Instagram Webhooks object subscription configured
- * in the Meta App Dashboard, not a valid field on the Facebook Page edge.
+ * Page fields for POST /{page-id}/subscribed_apps.
+ *
+ * Instagram DMs and comments are delivered through the **Instagram** webhook object
+ * (fields chosen in the Meta App Dashboard), not through Page fields. Meta only requires
+ * that the Page be subscribed to the app on *some* Page field to start routing them.
+ * `feed` needs just `pages_manage_metadata`; the Page `messages`/`messaging_postbacks`
+ * fields are Facebook Messenger fields and need `pages_messaging`, which this app does
+ * not request — Meta rejects them with (#200). Page-object events are ignored by the
+ * webhook controller, which only processes `object === 'instagram'`.
  */
-export const WEBHOOK_FIELDS = ['messages', 'messaging_postbacks'];
+export const WEBHOOK_FIELDS = ['feed'];
 
 /**
  * Permissions the Instagram-API-with-Facebook-Login integration actually calls.
@@ -182,8 +188,8 @@ export class InstagramService {
       if (metaUserId) company.meta_user_id = metaUserId;
       await company.save();
 
-      // Subscribe the linked Page so this app receives `messages` and `comments` notifications.
-      // `subscribed_fields` must be a comma-separated string, not a JSON array, and the granting
+      // Subscribe the linked Page to the app so Meta routes its Instagram webhooks to us.
+      // `subscribed_fields` is required, must be a comma-separated string, and the granting
       // user must have given `pages_manage_metadata` or Graph rejects the call outright.
       // See https://developers.facebook.com/documentation/instagram-platform/webhooks/setup
       const warnings: string[] = [];
@@ -207,29 +213,11 @@ export class InstagramService {
       } catch (err: any) {
         const metaErr = err.response?.data?.error;
         console.error('[WEBHOOK SUBSCRIBE FAILED]', JSON.stringify(metaErr || err.message));
-        // If error is code 200 mentioning pages_messaging, the app uses Instagram-level webhooks.
-        // Attempt fallback subscription without explicit fields (inherits dashboard settings)
-        // so it succeeds on apps that authenticate with Instagram permissions.
-        if (metaErr?.code === 200 && String(metaErr?.message).includes('pages_messaging')) {
-          try {
-            const fallbackRes = await axios.post(
-              `https://graph.facebook.com/${GRAPH_VERSION}/${selectedPageId}/subscribed_apps`,
-              null,
-              { params: { access_token: pageAccessToken } }
-            );
-            if (fallbackRes.data?.success === true) {
-              console.log(`[WEBHOOK SUBSCRIBE] Page ${selectedPageId} subscribed via app dashboard defaults.`);
-            }
-          } catch (fallbackErr: any) {
-            console.warn('[WEBHOOK SUBSCRIBE FALLBACK]', fallbackErr.response?.data || fallbackErr.message);
-          }
-        } else {
-          warnings.push(
-            `Automatic webhook subscription failed${metaErr?.message ? `: ${metaErr.message}` : ''}. ` +
-            'Real-time DM and comment automation will not work until this succeeds. ' +
-            'This usually means the pages_manage_metadata permission was not granted.'
-          );
-        }
+        warnings.push(
+          `Automatic webhook subscription failed${metaErr?.message ? `: ${metaErr.message}` : ''}. ` +
+          'Real-time DM and comment automation will not work until this succeeds. ' +
+          'This usually means the pages_manage_metadata permission was not granted.'
+        );
       }
 
       // Report which of the permissions this integration depends on were actually granted,
@@ -237,14 +225,6 @@ export class InstagramService {
       const missingScopes = await this.findMissingScopes(longLivedUserToken, APP_ID, APP_SECRET);
       if (missingScopes.length > 0) {
         warnings.push(`Missing Meta permissions: ${missingScopes.join(', ')}.`);
-      }
-
-      // Confirm the linked account is really an Instagram professional (Business or
-      // Creator) account. Comment and messaging endpoints are only available to those, and
-      // a personal account otherwise fails later with an opaque Graph error.
-      const eligibility = await this.checkAccountEligibility(igBusinessId, pageAccessToken);
-      if (!eligibility.eligible) {
-        warnings.push(eligibility.reason);
       }
 
       // Clear any stale "reconnect required" flag now that fresh credentials are stored.
@@ -285,42 +265,6 @@ export class InstagramService {
     } catch (err: any) {
       console.warn('[SCOPE CHECK] Could not inspect granted scopes:', err.response?.data?.error?.message || err.message);
       return [];
-    }
-  }
-
-  /**
-   * Verifies the connected Instagram account is a professional (Business or Creator)
-   * account. Only those can use the messaging and comment-moderation endpoints.
-   */
-  private async checkAccountEligibility(
-    igBusinessId: string,
-    token: string
-  ): Promise<{ eligible: boolean; reason?: string; accountType?: string }> {
-    try {
-      const res = await axios.get(`https://graph.facebook.com/${GRAPH_VERSION}/${igBusinessId}`, {
-        params: { fields: 'id,username,account_type', access_token: token }
-      });
-      const accountType = res.data?.account_type;
-
-      // Not every API setup returns account_type. Absence is not evidence of ineligibility,
-      // so only fail on a value we positively know is wrong.
-      if (!accountType) return { eligible: true };
-
-      if (accountType === 'BUSINESS' || accountType === 'MEDIA_CREATOR') {
-        return { eligible: true, accountType };
-      }
-
-      return {
-        eligible: false,
-        accountType,
-        reason:
-          `The linked Instagram account is a "${accountType}" account. ` +
-          'Instagram messaging and comment management require a Business or Creator ' +
-          '(professional) account. Switch the account type in the Instagram app and reconnect.'
-      };
-    } catch (err: any) {
-      console.warn('[ELIGIBILITY] Could not read account_type:', err.response?.data?.error?.message || err.message);
-      return { eligible: true };
     }
   }
 
@@ -369,7 +313,7 @@ export class InstagramService {
           params: { access_token: company.instagram_access_token }
         });
       } catch (err: any) {
-        console.warn('[DISCONNECT] Could not unsubscribe from webhooks:', err.message);
+        console.warn('[DISCONNECT] Could not unsubscribe from webhooks:', err.response?.data?.error?.message || err.message);
       }
     }
 
