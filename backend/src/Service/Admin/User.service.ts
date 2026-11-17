@@ -248,23 +248,33 @@ export class UserService {
         };
       }
 
-      const kbItems = await knowledge_base.find({ where: { company_id: companyId } });
+      // created_on is a select:false audit column, so it has to be requested explicitly.
+      const kbItems = await knowledge_base.find({
+        where: { company_id: companyId },
+        select: { id: true, title: true, content: true, category: true, created_on: true }
+      });
       exportPayload.knowledge_base = kbItems.map(kb => ({
         id: kb.id,
-        type: kb.type,
-        question: kb.question,
-        answer: kb.answer,
-        fact: kb.fact,
+        title: kb.title,
+        content: kb.content,
+        category: kb.category,
         created_at: kb.created_on
       }));
 
-      const leadItems = await instagram_lead.find({ where: { company_id: companyId } });
+      const leadItems = await instagram_lead.find({
+        where: { company_id: companyId },
+        select: {
+          id: true, instagram_username: true, customer_name: true, lead_status: true,
+          lead_score: true, last_intent: true, tags: true, notes: true, created_on: true
+        }
+      });
       exportPayload.leads_summary = leadItems.map(l => ({
         id: l.id,
-        username: l.username,
+        username: l.instagram_username,
+        customer_name: l.customer_name,
         lead_status: l.lead_status,
         score: l.lead_score,
-        intent: l.intent,
+        intent: l.last_intent,
         tags: l.tags,
         notes: l.notes,
         created_at: l.created_on
