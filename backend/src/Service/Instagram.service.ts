@@ -1589,8 +1589,14 @@ export class InstagramService {
     // older than 7 days, missing permission) we stop: posting the message as a public
     // reply instead would publish whatever the business meant to send privately.
     try {
-      const url = `https://graph.facebook.com/${GRAPH_VERSION}/${commentId}/private_replies`;
-      await axios.post(url, { message: matchedTrigger.reply_message }, {
+      // Instagram private replies go through the Send API with a comment_id recipient.
+      // `/{comment-id}/private_replies` is the Facebook Page-comment endpoint; Instagram
+      // comment ids reject it with 100/33 "Unsupported post request".
+      const url = `https://graph.facebook.com/${GRAPH_VERSION}/me/messages`;
+      await axios.post(url, {
+        recipient: { comment_id: commentId },
+        message: { text: matchedTrigger.reply_message }
+      }, {
         headers: { 'Authorization': `Bearer ${company.instagram_access_token}` }
       });
       console.log(`[COMMENT WEBHOOK] Private reply sent for comment ${commentId}.`);

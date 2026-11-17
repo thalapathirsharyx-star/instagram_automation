@@ -88,8 +88,12 @@ describe('InstagramService comment webhook handling', () => {
   it('replies once to a comment matching an active keyword', async () => {
     await service.processIncomingComment(comment(), 'IG_BIZ_1');
     expect(mockedAxios.post).toHaveBeenCalled();
-    const calledUrls = mockedAxios.post.mock.calls.map(c => String(c[0]));
-    expect(calledUrls.some(u => u.includes('/COMMENT_1/private_replies'))).toBe(true);
+    // Instagram private replies use the Send API with a comment_id recipient;
+    // /{comment-id}/private_replies is Facebook-only and fails with 100/33.
+    const call = mockedAxios.post.mock.calls[0];
+    expect(String(call[0])).toContain('/me/messages');
+    expect(String(call[0])).not.toContain('private_replies');
+    expect(call[1]).toMatchObject({ recipient: { comment_id: 'COMMENT_1' } });
   });
 
   it('ignores a comment authored by the connected Instagram account', async () => {
@@ -139,8 +143,8 @@ describe('InstagramService comment webhook handling', () => {
 
     const calledUrls = mockedAxios.post.mock.calls.map(c => String(c[0]));
     expect(calledUrls).toHaveLength(1);
-    expect(calledUrls[0]).toContain('/COMMENT_1/private_replies');
-    expect(calledUrls.some(u => u.includes('/replies') && !u.includes('private'))).toBe(false);
+    expect(calledUrls[0]).toContain('/me/messages');
+    expect(calledUrls.some(u => u.includes('/replies'))).toBe(false);
     // Nothing was delivered, so nothing is logged to the inbox as a sent DM.
     expect(saveSpy).not.toHaveBeenCalled();
   });
@@ -160,7 +164,10 @@ describe('InstagramService comment webhook handling', () => {
 
     await service.processIncomingComment(comment({ id: 'COMMENT_2', media: { id: 'MEDIA_9' } }), 'IG_BIZ_1');
     expect(mockedAxios.post).toHaveBeenCalledTimes(1);
-    expect(mockedAxios.post.mock.calls[0][1]).toEqual({ message: 'Reel price' });
+    expect(mockedAxios.post.mock.calls[0][1]).toEqual({
+      recipient: { comment_id: 'COMMENT_2' },
+      message: { text: 'Reel price' }
+    });
   });
 
   it('does not log the customer comment text', async () => {
