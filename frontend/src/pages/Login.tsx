@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
-import { Mail, Lock, AlertCircle, CheckCircle2, Loader2, Eye, EyeOff, Info, ArrowRight, ShieldCheck } from 'lucide-react';
+import { Mail, Lock, AlertCircle, CheckCircle2, Loader2, Eye, EyeOff, ArrowRight, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import api from '../lib/axios';
 import { useGoogleLogin } from '@react-oauth/google';
@@ -303,7 +303,7 @@ const Login: React.FC = () => {
 
       {!isPending2Fa ? (
         <>
-          <form onSubmit={handleLogin} noValidate className="space-y-4">
+          <form onSubmit={handleLogin} noValidate className="space-y-3">
             <div>
               <label className="field-label" htmlFor="email">Email address</label>
               <div className="field-icon">
@@ -358,7 +358,7 @@ const Login: React.FC = () => {
               {fieldErrors.password && <p id="password-error" className="field-error"><AlertCircle size={14} />{fieldErrors.password}</p>}
             </div>
 
-            <button type="submit" className="btn btn-primary btn-lg btn-block group !mt-6" disabled={isLoading} aria-busy={isLoading || undefined}>
+            <button type="submit" className="btn btn-primary btn-lg btn-block group !mt-4" disabled={isLoading} aria-busy={isLoading || undefined}>
               {isLoading ? (
                 <>
                   <Loader2 size={18} className="animate-spin" />
@@ -381,7 +381,7 @@ const Login: React.FC = () => {
               rejected a previous submission under Platform Term 7.a because the
               reviewer could not find the Facebook Login button, so this button must
               stay unmistakable and above the fold. */}
-          <div className="space-y-3">
+          <div className="grid gap-2.5 sm:grid-cols-2">
             <button
               type="button"
               id="facebook-login-btn"
@@ -389,12 +389,12 @@ const Login: React.FC = () => {
               onClick={handleFacebookSignIn}
               disabled={isFacebookLoading}
               aria-busy={isFacebookLoading || undefined}
-              className="auth-facebook w-full px-4 bg-[#1877F2] hover:bg-[#166fe5] text-white rounded-xl font-semibold transition-colors duration-200 flex items-center justify-center gap-2.5 cursor-pointer disabled:opacity-75"
+              className="auth-facebook w-full px-3 bg-[#1877F2] hover:bg-[#166fe5] text-white font-semibold transition-colors duration-200 flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer disabled:opacity-75"
             >
               {isFacebookLoading ? (
-                <Loader2 size={20} className="animate-spin text-white" />
+                <Loader2 size={18} className="animate-spin text-white" />
               ) : (
-                <svg className="w-5 h-5 shrink-0 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+                <svg className="w-4 h-4 shrink-0 fill-current" viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
                 </svg>
               )}
@@ -407,12 +407,12 @@ const Login: React.FC = () => {
               onClick={() => handleGoogleSignIn()}
               disabled={isGoogleLoading}
               aria-busy={isGoogleLoading || undefined}
-              className="btn btn-lg btn-block"
+              className="btn btn-lg btn-block px-3 whitespace-nowrap"
             >
               {isGoogleLoading ? (
-                <Loader2 size={18} className="animate-spin" />
+                <Loader2 size={16} className="animate-spin" />
               ) : (
-                <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                   <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" />
                   <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" />
                   <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" fill="#FBBC05" />
@@ -421,20 +421,6 @@ const Login: React.FC = () => {
               )}
               <span>Continue with Google</span>
             </button>
-          </div>
-
-          {/* Meta reviewer quick-test guidance. Names match the sidebar labels. */}
-          <div className="notice notice-info mt-5 block border-l px-3.5 py-2.5">
-            <p className="flex items-start gap-2.5 text-[13px] leading-snug text-ink">
-              <Info size={16} className="mt-0.5 shrink-0 text-viridian" />
-              <span>
-                <strong className="font-semibold text-viridian">Meta App Reviewers:</strong> sign in with{' '}
-                <strong className="font-semibold">Continue with Facebook</strong>. Then open{' '}
-                <strong className="font-semibold">Instagram connection</strong> in the sidebar and press{' '}
-                <strong className="font-semibold">Connect with Facebook</strong> to grant Instagram permissions;{' '}
-                open <strong className="font-semibold">Comments</strong> to view and reply to comments.
-              </span>
-            </p>
           </div>
         </>
       ) : (

@@ -7,10 +7,10 @@ export const TrustStrip: React.FC = () => {
       <div className="max-w-6xl mx-auto px-6">
         <div className="flex flex-wrap items-center justify-center gap-x-10 gap-y-4 text-zinc-650 dark:text-zinc-300 text-xs font-bold tracking-wider uppercase">
           <span className="flex items-center gap-2">
-            <CheckCircle2 size={16} className="text-emerald-500 shrink-0" /> Meta Graph API Integration
+            <CheckCircle2 size={16} className="text-emerald-500 shrink-0" /> Meta-Approved Graph API
           </span>
           <span className="flex items-center gap-2">
-            <Lock size={16} className="text-[#38BDF8] shrink-0" /> Official OAuth Security
+            <Lock size={16} className="text-[#38BDF8] shrink-0" /> Official Meta OAuth Security
           </span>
           <span className="flex items-center gap-2">
             <Bot size={16} className="text-[#818CF8] shrink-0" /> AI-Powered Conversations
