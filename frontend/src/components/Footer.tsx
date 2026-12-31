@@ -1,26 +1,21 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { SECTION_IDS, useSectionLink } from '../lib/sectionNav';
 import { scrollToTop } from '../lib/smoothScroll';
 
 const Footer: React.FC = () => {
-  const goToSection = useSectionLink();
-
-  // Each column holds links to sections that exist. `Meta OAuth Setup` and
-  // `Spam Shield` previously pointed at `#setup` and `#noise-filter`, which
-  // were never on the page; the first is the security section, and the second
-  // described a feature the product does not have.
   const productLinks = [
-    { label: 'Features', id: SECTION_IDS.features },
-    { label: 'How It Works', id: SECTION_IDS.howItWorks },
-    { label: 'Pricing Plans', id: SECTION_IDS.pricing },
-    { label: 'FAQ', id: SECTION_IDS.faq },
+    { label: 'Product Overview', to: '/features' },
+    { label: 'How It Works', to: '/how-it-works' },
+    { label: 'Pricing Plans', to: '/pricing' },
+    { label: 'Security', to: '/security' },
   ];
 
-  const platformLinks = [
-    { label: 'Interactive Demo', id: SECTION_IDS.demo },
-    { label: 'Meta OAuth Setup', id: SECTION_IDS.security },
-    { label: 'Security & Compliance', id: SECTION_IDS.security },
+  const resourceLinks = [
+    { label: 'Help Center', to: '/help' },
+    { label: 'FAQ', to: '/faq' },
+    { label: 'ROI Calculator', to: '/roi-calculator' },
+    { label: 'About', to: '/about' },
+    { label: 'Book a Demo', to: '/contact' },
   ];
 
   return (
@@ -48,7 +43,6 @@ const Footer: React.FC = () => {
                 </svg>
               </a>
               <a href="https://instagram.com" target="_blank" rel="noopener noreferrer" className="social-icon-link is-instagram" aria-label="Instagram">
-                {/* Instagram's glyph: rounded square, lens and flash dot. */}
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <rect x="3" y="3" width="18" height="18" rx="5" />
                   <circle cx="12" cy="12" r="4" />
@@ -58,45 +52,34 @@ const Footer: React.FC = () => {
             </div>
           </div>
 
-          {/* Product Column */}
           <div>
             <h4 className="text-[15px] font-semibold mb-5">Product</h4>
             <ul className="space-y-3 text-sm">
               {productLinks.map((link) => (
                 <li key={link.label}>
-                  <a
-                    href={`/#${link.id}`}
-                    onClick={(e) => goToSection(e, link.id)}
-                    className="transition-colors"
-                  >
+                  <Link to={link.to} onClick={scrollToTop} className="transition-colors">
                     {link.label}
-                  </a>
+                  </Link>
                 </li>
               ))}
             </ul>
           </div>
 
-          {/* Developers Column */}
           <div>
-            <h4 className="text-[15px] font-semibold mb-5">Platform</h4>
+            <h4 className="text-[15px] font-semibold mb-5">Resources</h4>
             <ul className="space-y-3 text-sm">
-              {platformLinks.map((link) => (
+              {resourceLinks.map((link) => (
                 <li key={link.label}>
-                  <a
-                    href={`/#${link.id}`}
-                    onClick={(e) => goToSection(e, link.id)}
-                    className="transition-colors"
-                  >
+                  <Link to={link.to} onClick={scrollToTop} className="transition-colors">
                     {link.label}
-                  </a>
+                  </Link>
                 </li>
               ))}
             </ul>
           </div>
 
-          {/* Legal Column */}
           <div>
-            <h4 className="text-[15px] font-semibold mb-5">Legal & Compliance</h4>
+            <h4 className="text-[15px] font-semibold mb-5">Legal &amp; Compliance</h4>
             <ul className="space-y-3 text-sm">
               <li><Link to="/privacy" onClick={scrollToTop} className="transition-colors hover:text-[#38BDF8]">Privacy Policy</Link></li>
               <li><Link to="/terms" onClick={scrollToTop} className="transition-colors hover:text-[#38BDF8]">Terms of Service</Link></li>
@@ -114,7 +97,6 @@ const Footer: React.FC = () => {
               </li>
             </ul>
           </div>
-
         </div>
 
         <div className="rounded-2xl bg-[#F7F9FC] px-6 py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left text-[13px] text-[#535479]">

@@ -14,16 +14,16 @@ export const SecuritySection: React.FC = () => {
       desc: "Zero password sharing required. Authorize connections securely through Meta's native Login dialog."
     },
     {
-      title: "Data Protection",
-      desc: "Lead details and contact logs are fully encrypted. GDPR and CCPA compliant data protection protocols."
+      title: "Encrypted Token Storage",
+      desc: "Stored Meta access tokens are encrypted at rest, with built-in data deletion and deauthorization endpoints."
     },
     {
       title: "Role-Based Access",
       desc: "Protect sensitive lead data and settings with team access permissions for your support staff."
     },
     {
-      title: "Business Account Security",
-      desc: "Sandbox environment validation and compliance audits ensure safety for large brand channels."
+      title: "Verified Webhook Security",
+      desc: "Supports Instagram Professional accounts with HMAC-SHA256 webhook verification and per-tenant isolation."
     },
     {
       title: "Human Oversight Controls",

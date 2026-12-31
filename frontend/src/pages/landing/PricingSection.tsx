@@ -32,11 +32,12 @@ export const PricingSection: React.FC = () => {
       popular: true,
       features: [
         "Connect 3 IG Accounts",
+        "Unified inbox",
         "Unlimited workflow automations",
-        "Broadcast messaging",
+        "Broadcast messaging (eligible contacts)",
         "3 team seats",
         "AI Persona customization",
-        "Brain Base (Knowledge) access",
+        "Knowledge Base access",
         "White-labeled (No branding)"
       ]
     },
@@ -49,11 +50,12 @@ export const PricingSection: React.FC = () => {
       popular: false,
       features: [
         "Unlimited IG Accounts",
+        "Unified inbox",
         "Unlimited workflow automations",
-        "Broadcast messaging",
+        "Broadcast messaging (eligible contacts)",
         "5 team seats",
         "Advanced AI Persona customization",
-        "Brain Base (Knowledge) access",
+        "Knowledge Base access",
         "Lead scoring & qualification",
         "White-labeled (No branding)"
       ]
@@ -69,7 +71,7 @@ export const PricingSection: React.FC = () => {
             Simple, Transparent Pricing
           </RevealText>
           <Reveal as="p" delay={0.15} className="text-sm md:text-base text-zinc-600 dark:text-zinc-400 font-medium leading-relaxed">
-            Scale your lead capture volume. All plans include our 14-day free trial.
+            Scale your lead capture volume. Paid plans include a 14-day free trial; Free is free forever.
           </Reveal>
         </div>
 

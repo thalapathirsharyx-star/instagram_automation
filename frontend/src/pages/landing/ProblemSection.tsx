@@ -440,7 +440,7 @@ export const ProblemStorytelling: React.FC = () => {
             <Lightbulb size={18} className="text-[#1463FF] shrink-0 mt-0.5" aria-hidden="true" />
             <p className="text-[14px] leading-relaxed text-[#535479]">
               {isAutopilot
-                ? 'Flazly answered in under two seconds, found out what they needed, and put a call in your calendar. You read the transcript afterwards.'
+                ? 'Flazly answered right away, found out what they needed, and sent your booking link. You read the transcript afterwards.'
                 : scene === 3
                   ? 'Nothing here needed a person. It only needed an answer, and there was nobody free to give one.'
                   : 'Most buyers message three or four businesses at once. The one that answers first usually keeps them.'}

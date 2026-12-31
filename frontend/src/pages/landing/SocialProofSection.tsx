@@ -5,7 +5,7 @@ import { Reveal, RevealText, Stagger, StaggerItem } from '../../components/motio
 export const SocialProofSection: React.FC = () => {
   const capabilities = [
     { label: "Channel Coverage", value: "DMs & Comments", icon: <MessageSquareText size={20} /> },
-    { label: "Response Speed", value: "< 2s Instant", icon: <Zap size={20} /> },
+    { label: "Response Speed", value: "Instant AI", icon: <Zap size={20} /> },
     { label: "Official Integration", value: "Meta Graph API", icon: <ShieldCheck size={20} /> },
     { label: "Operation Window", value: "24/7 Autopilot", icon: <Sparkles size={20} /> },
   ];

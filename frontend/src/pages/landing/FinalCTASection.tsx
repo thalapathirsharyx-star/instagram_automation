@@ -31,7 +31,7 @@ export const FinalCTASection: React.FC = () => {
             <ArrowRight size={16} className="group-hover:translate-x-1 transition-transform" />
           </button>
           <button
-            onClick={() => navigate('/signup')}
+            onClick={() => navigate('/contact')}
             className="lp-btn-secondary w-full sm:w-auto px-8 py-3.5 text-[15px]"
           >
             Book A Demo

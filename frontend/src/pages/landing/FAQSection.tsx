@@ -54,7 +54,7 @@ export const FAQSection: React.FC = () => {
   const faqs = [
     {
       q: "Will Instagram ban my account?",
-      a: "No—Flazly is a Meta-approved app that operates through the official Meta Graph API and OAuth, with approved permissions for Instagram Messaging, Comment Management, and Human Agent replies. We never ask for your password and strictly follow Instagram's developer policies."
+      a: "Flazly is a Meta-approved app that operates through the official Meta Graph API and OAuth, with approved permissions for Instagram Messaging, Comment Management, and Human Agent replies. We never ask for your password, though Meta's own account and messaging policies still apply."
     },
     {
       q: "How does Flazly connect to Instagram?",

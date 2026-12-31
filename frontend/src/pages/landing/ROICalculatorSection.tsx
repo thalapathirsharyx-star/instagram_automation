@@ -7,9 +7,10 @@ import { Reveal, RevealText } from '../../components/motion/Reveal';
 export const ROICalculator: React.FC = () => {
   const [dms, setDms] = useState(2500);
   const [conversionRate, setConversionRate] = useState(5);
-  const [dealValue, setDealValue] = useState(150);
+  const [dealValue, setDealValue] = useState(2500);
+  const [recoveryRate, setRecoveryRate] = useState(45);
 
-  const capturedDMs = dms * 0.45;
+  const capturedDMs = dms * (recoveryRate / 100);
   const qualifiedLeads = capturedDMs * (conversionRate / 100);
   const monthlyRevenue = qualifiedLeads * dealValue;
   const annualRevenue = monthlyRevenue * 12;
@@ -76,21 +77,43 @@ export const ROICalculator: React.FC = () => {
             <div className="flex flex-col gap-3">
               <div className="flex justify-between items-center text-sm font-semibold">
                 <span className="text-zinc-300">Average Customer Value (LTV)</span>
-                <span className="text-[#38BDF8] tabular-nums font-bold text-base">${dealValue}</span>
+                <span className="text-[#38BDF8] tabular-nums font-bold text-base">₹{dealValue.toLocaleString('en-IN')}</span>
               </div>
               <input
                 type="range"
-                min="20"
-                max="1500"
-                step="10"
+                min="500"
+                max="25000"
+                step="500"
                 value={dealValue}
                 aria-label="Average Customer Value"
                 onChange={(e) => setDealValue(Number(e.target.value))}
                 className="w-full h-1.5 bg-[#121826] border border-white/5 rounded-lg appearance-none cursor-pointer accent-[#38BDF8]"
               />
               <div className="flex justify-between text-[10px] text-zinc-500 tabular-nums">
-                <span>$20</span>
-                <span>$1,500</span>
+                <span>₹500</span>
+                <span>₹25,000</span>
+              </div>
+            </div>
+
+            {/* Slider 4: Editable recovery assumption */}
+            <div className="flex flex-col gap-3">
+              <div className="flex justify-between items-center text-sm font-semibold">
+                <span className="text-zinc-300">Assumed DM Recovery Rate</span>
+                <span className="text-[#38BDF8] tabular-nums font-bold text-base">{recoveryRate}%</span>
+              </div>
+              <input
+                type="range"
+                min="10"
+                max="80"
+                step="5"
+                value={recoveryRate}
+                aria-label="Assumed DM Recovery Rate"
+                onChange={(e) => setRecoveryRate(Number(e.target.value))}
+                className="w-full h-1.5 bg-[#121826] border border-white/5 rounded-lg appearance-none cursor-pointer accent-[#38BDF8]"
+              />
+              <div className="flex justify-between text-[10px] text-zinc-500 tabular-nums">
+                <span>10%</span>
+                <span>80%</span>
               </div>
             </div>
           </div>
@@ -105,7 +128,7 @@ export const ROICalculator: React.FC = () => {
           <div>
             <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest">Recovered Lost Conversions</span>
             <div className="text-5xl md:text-6xl font-bold roi-recovered-revenue mt-4 mb-3 tracking-tight font-sans text-white">
-              ${Math.round(monthlyRevenue).toLocaleString()}
+              ₹{Math.round(monthlyRevenue).toLocaleString('en-IN')}
             </div>
             <span className="text-xs font-semibold text-zinc-400">Recovered Revenue / Month</span>
           </div>
@@ -119,12 +142,12 @@ export const ROICalculator: React.FC = () => {
             </div>
             <div className="bg-black/20 p-4 rounded-2xl border border-white/5">
               <span className="text-[9px] text-zinc-400 uppercase tracking-wider block mb-1">Estimated Annual Growth</span>
-              <span className="text-lg font-bold text-[#38BDF8] tabular-nums">${Math.round(annualRevenue).toLocaleString()} /yr</span>
+              <span className="text-lg font-bold text-[#38BDF8] tabular-nums">₹{Math.round(annualRevenue).toLocaleString('en-IN')} /yr</span>
             </div>
           </div>
 
           <p className="text-[10.5px] text-zinc-500 font-medium leading-relaxed mt-6">
-            *Calculation assumes a conservative recovery of 45% of customer inquiries lost due to delayed response times and lack of manual follow-ups.
+            *Estimate based on your selected {recoveryRate}% recovery assumption for inquiries lost to delayed replies or missed follow-ups.
           </p>
 
           <Link

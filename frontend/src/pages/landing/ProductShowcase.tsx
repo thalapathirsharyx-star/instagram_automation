@@ -20,8 +20,16 @@ import {
 
 type TabType = 'inbox' | 'agent' | 'builder' | 'analytics' | 'settings';
 
-export const ProductShowcase: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<TabType>('inbox');
+interface ProductShowcaseProps {
+  defaultTab?: TabType;
+  singleTab?: boolean;
+}
+
+export const ProductShowcase: React.FC<ProductShowcaseProps> = ({
+  defaultTab = 'inbox',
+  singleTab = false,
+}) => {
+  const [activeTab, setActiveTab] = useState<TabType>(defaultTab);
 
   const tabs = [
     { id: 'inbox' as TabType, label: 'Smart Inbox', icon: <Inbox size={14} /> },
@@ -32,48 +40,51 @@ export const ProductShowcase: React.FC = () => {
   ];
 
   return (
-    <section id="demo" className="w-full max-w-6xl mx-auto px-6 py-16 flex flex-col gap-6 mockup-dark scroll-mt-20">
-      
-      <div className="text-center max-w-2xl mx-auto mb-2">
-        <Reveal as="span" y={8} className="lp-eyebrow">
-          Interactive Dashboard Preview
-        </Reveal>
-        <RevealText as="h2" className="lp-title text-2xl sm:text-4xl font-bold tracking-tight text-zinc-900 dark:text-white mt-2 mb-3">
-          Explore The Full Flazly Platform
-        </RevealText>
-        <Reveal as="p" delay={0.15} className="text-base text-[#535479] leading-relaxed">
-          Toggle through live modules to see how Flazly handles conversations, builds automations, and tracks revenue.
-        </Reveal>
-      </div>
+    <section id={singleTab ? undefined : 'demo'} className={`w-full max-w-6xl mx-auto px-6 ${singleTab ? 'py-6' : 'py-16'} flex flex-col gap-6 mockup-dark scroll-mt-20`}>
+      {!singleTab && (
+        <>
+          <div className="text-center max-w-2xl mx-auto mb-2">
+            <Reveal as="span" y={8} className="lp-eyebrow">
+              Interactive Dashboard Preview
+            </Reveal>
+            <RevealText as="h2" className="lp-title text-2xl sm:text-4xl font-bold tracking-tight text-zinc-900 dark:text-white mt-2 mb-3">
+              Explore The Full Flazly Platform
+            </RevealText>
+            <Reveal as="p" delay={0.15} className="text-base text-[#535479] leading-relaxed">
+              Toggle through live modules to see how Flazly handles conversations, builds automations, and tracks revenue.
+            </Reveal>
+          </div>
 
-      {/* Tabs navigation */}
-      <div 
-        role="tablist" 
-        aria-label="Product Modules"
-        className="flex flex-wrap items-center justify-center gap-1 p-1.5 bg-[#F3F5FB] rounded-[28px] sm:rounded-full self-center"
-      >
-        {tabs.map((tab) => {
-          const isSelected = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              role="tab"
-              aria-selected={isSelected}
-              id={`tab-${tab.id}`}
-              aria-controls={`panel-${tab.id}`}
-              onClick={() => setActiveTab(tab.id)}
-              className={`px-4 py-2.5 rounded-full text-[13px] font-semibold transition-colors flex items-center gap-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1463FF] ${
-                isSelected
-                  ? 'bg-white text-[#0E0B3D] shadow-[0_1px_2px_rgba(113,116,152,0.12),0_6px_14px_rgba(113,116,152,0.14)]'
-                  : 'text-[#535479] hover:text-[#0E0B3D]'
-              }`}
-            >
-              {tab.icon}
-              {tab.label}
-            </button>
-          );
-        })}
-      </div>
+          {/* Tabs navigation */}
+          <div 
+            role="tablist" 
+            aria-label="Product Modules"
+            className="flex flex-wrap items-center justify-center gap-1 p-1.5 bg-[#F3F5FB] rounded-[28px] sm:rounded-full self-center"
+          >
+            {tabs.map((tab) => {
+              const isSelected = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  role="tab"
+                  aria-selected={isSelected}
+                  id={`tab-${tab.id}`}
+                  aria-controls={`panel-${tab.id}`}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`px-4 py-2.5 rounded-full text-[13px] font-semibold transition-colors flex items-center gap-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1463FF] ${
+                    isSelected
+                      ? 'bg-white text-[#0E0B3D] shadow-[0_1px_2px_rgba(113,116,152,0.12),0_6px_14px_rgba(113,116,152,0.14)]'
+                      : 'text-[#535479] hover:text-[#0E0B3D]'
+                  }`}
+                >
+                  {tab.icon}
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+        </>
+      )}
 
       {/* Main Showcase Panel wrapped in premium gradient border */}
       <ScrollReveal radius={24} inset={4} scale={0.94} rise={40} className="premium-gradient-border w-full max-w-6xl mx-auto shadow-2xl">

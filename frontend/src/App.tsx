@@ -15,6 +15,17 @@ import Automation from './pages/Automation';
 import Login from './pages/Login';
 import Signup from './pages/Signup';
 import Landing from './pages/Landing';
+import FeaturesPage from './pages/FeaturesPage';
+import HowItWorksPage from './pages/HowItWorksPage';
+import PricingPage from './pages/PricingPage';
+import SecurityPage from './pages/SecurityPage';
+import ContactPage from './pages/ContactPage';
+import FeatureDetailPage from './pages/FeatureDetailPage';
+import FAQPage from './pages/FAQPage';
+import HelpCenterPage from './pages/HelpCenterPage';
+import SolutionPage from './pages/SolutionPage';
+import ROICalculatorPage from './pages/ROICalculatorPage';
+import AboutPage from './pages/AboutPage';
 import { scrollToElement, scrollToTop } from './lib/smoothScroll';
 import VerifyEmail from './pages/VerifyEmail';
 import ForgotPassword from './pages/ForgotPassword';
@@ -117,7 +128,15 @@ function AppContent() {
       return null;
     }
 
-    const landingPublicRoutes = ['/', '/landing', '/privacy', '/terms', '/data-deletion', '/refund', '/subprocessors'];
+    const landingPublicRoutes = [
+      '/', '/landing', '/features', '/features/ai-agent', '/features/automations',
+      '/features/smart-inbox', '/features/leads', '/features/broadcasts',
+      '/solutions/ecommerce', '/solutions/creators', '/solutions/coaches',
+      '/solutions/agencies', '/solutions/local-businesses',
+      '/how-it-works', '/pricing', '/security', '/contact', '/faq', '/help',
+      '/roi-calculator', '/about',
+      '/privacy', '/terms', '/data-deletion', '/refund', '/subprocessors'
+    ];
     const isLandingRoute = landingPublicRoutes.includes(location.pathname);
 
     if (isLandingRoute) {
@@ -125,6 +144,25 @@ function AppContent() {
         <Routes>
           <Route path="/" element={<Landing />} />
           <Route path="/landing" element={<Landing />} />
+          <Route path="/features" element={<FeaturesPage />} />
+          <Route path="/features/ai-agent" element={<FeatureDetailPage slug="ai-agent" />} />
+          <Route path="/features/automations" element={<FeatureDetailPage slug="automations" />} />
+          <Route path="/features/smart-inbox" element={<FeatureDetailPage slug="smart-inbox" />} />
+          <Route path="/features/leads" element={<FeatureDetailPage slug="leads" />} />
+          <Route path="/features/broadcasts" element={<FeatureDetailPage slug="broadcasts" />} />
+          <Route path="/solutions/ecommerce" element={<SolutionPage slug="ecommerce" />} />
+          <Route path="/solutions/creators" element={<SolutionPage slug="creators" />} />
+          <Route path="/solutions/coaches" element={<SolutionPage slug="coaches" />} />
+          <Route path="/solutions/agencies" element={<SolutionPage slug="agencies" />} />
+          <Route path="/solutions/local-businesses" element={<SolutionPage slug="local-businesses" />} />
+          <Route path="/how-it-works" element={<HowItWorksPage />} />
+          <Route path="/pricing" element={<PricingPage />} />
+          <Route path="/security" element={<SecurityPage />} />
+          <Route path="/contact" element={<ContactPage />} />
+          <Route path="/faq" element={<FAQPage />} />
+          <Route path="/help" element={<HelpCenterPage />} />
+          <Route path="/roi-calculator" element={<ROICalculatorPage />} />
+          <Route path="/about" element={<AboutPage />} />
           <Route path="/privacy" element={<PrivacyPolicy />} />
           <Route path="/terms" element={<TermsOfService />} />
           <Route path="/data-deletion" element={<DataDeletion />} />
@@ -137,6 +175,27 @@ function AppContent() {
       return <Navigate to="/" replace />;
     }
   }
+
+  // Marketing & legal pages reachable on any domain
+  if (location.pathname === '/features') return <FeaturesPage />;
+  if (location.pathname === '/features/ai-agent') return <FeatureDetailPage slug="ai-agent" />;
+  if (location.pathname === '/features/automations') return <FeatureDetailPage slug="automations" />;
+  if (location.pathname === '/features/smart-inbox') return <FeatureDetailPage slug="smart-inbox" />;
+  if (location.pathname === '/features/leads') return <FeatureDetailPage slug="leads" />;
+  if (location.pathname === '/features/broadcasts') return <FeatureDetailPage slug="broadcasts" />;
+  if (location.pathname === '/solutions/ecommerce') return <SolutionPage slug="ecommerce" />;
+  if (location.pathname === '/solutions/creators') return <SolutionPage slug="creators" />;
+  if (location.pathname === '/solutions/coaches') return <SolutionPage slug="coaches" />;
+  if (location.pathname === '/solutions/agencies') return <SolutionPage slug="agencies" />;
+  if (location.pathname === '/solutions/local-businesses') return <SolutionPage slug="local-businesses" />;
+  if (location.pathname === '/how-it-works') return <HowItWorksPage />;
+  if (location.pathname === '/pricing') return <PricingPage />;
+  if (location.pathname === '/security') return <SecurityPage />;
+  if (location.pathname === '/contact') return <ContactPage />;
+  if (location.pathname === '/faq') return <FAQPage />;
+  if (location.pathname === '/help') return <HelpCenterPage />;
+  if (location.pathname === '/roi-calculator') return <ROICalculatorPage />;
+  if (location.pathname === '/about') return <AboutPage />;
 
   // Routing for legal pages on any domain - render directly without redirecting
   if (location.pathname === '/privacy') {

@@ -60,7 +60,7 @@ export const CapabilitiesSection: React.FC = () => {
                 <div className="text-[8px] text-emerald-500 font-bold uppercase tracking-wide">Autopilot</div>
               </div>
             </div>
-            <span className="text-[9px] text-zinc-400 font-semibold">99.8% Accuracy</span>
+            <span className="text-[9px] text-zinc-400 font-semibold">Knowledge-Grounded</span>
           </div>
           <div className="flex flex-col gap-2">
             <div className="bg-white dark:bg-black/20 p-2.5 rounded-2xl rounded-tr-none text-[10px] text-zinc-650 dark:text-zinc-300 self-end max-w-[85%] border border-zinc-100 dark:border-white/5 shadow-sm">
@@ -123,7 +123,7 @@ export const CapabilitiesSection: React.FC = () => {
     },
     {
       title: "Comment-To-DM Workflows",
-      desc: "Trigger DM sequences to anybody who comments on posts, reels, or stories to start conversational qualification.",
+      desc: "Trigger DM sequences on post or reel comments, and reply automatically to story replies to start qualification.",
       feats: ["Reels & post comment hook", "Post-specific keywords", "Automated outbound links"],
       gridClass: "md:col-span-1",
       visual: (
@@ -169,7 +169,7 @@ export const CapabilitiesSection: React.FC = () => {
     },
     {
       title: "Broadcast Campaigns",
-      desc: "Send automated follow-ups or campaign schedules to segments of qualified leads in bulk directly in-thread.",
+      desc: "Send automated follow-ups to eligible lead segments within Meta's messaging rules directly in-thread.",
       feats: ["Lead segment selection", "Sequential broadcasts", "Delivered stats reporting"],
       gridClass: "md:col-span-1",
       visual: (

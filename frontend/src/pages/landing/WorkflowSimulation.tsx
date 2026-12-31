@@ -27,7 +27,7 @@ export const WorkflowSimulation: React.FC = () => {
       title: "AI Agent",
       icon: <Bot size={18} />,
       badge: "Flazly AI",
-      detail: "Flazly processes intent in <0.2s",
+      detail: "Flazly detects intent & matches your Knowledge Base",
       glow: "from-[#3B82F6] to-[#6366F1]",
       color: "text-[#3B82F6] bg-[#3B82F6]/10 border-[#3B82F6]/20"
     },
