@@ -5,6 +5,7 @@ import { CreditCard, Check, Zap, Shield, Sparkles, Lock, X, FileText } from 'luc
 import api from '../lib/axios';
 import { useToast } from '../context/ToastContext';
 import { ConfirmModal } from '../components/ConfirmModal';
+import ContextMeter from '../components/ContextMeter';
 
 
 const Billing: React.FC = () => {
@@ -300,26 +301,8 @@ const Billing: React.FC = () => {
                 {currentPlan === 'Free' ? 'You are currently on the starter evaluation tier.' : `Premium AI infrastructure with up to ${planMaxRecords} queries.`}
               </p>
 
-              <div className="mt-6">
-                <div className="mb-2 flex items-end justify-between gap-3">
-                  <p className="text-[13px] font-medium text-ink-soft">AI usage this month</p>
-                  <p className="tabular whitespace-nowrap text-[14px] font-medium text-ink">
-                    {Number(planRecordsUsed).toLocaleString()} <span className="text-ink-soft">/ {planMaxRecords}</span>
-                  </p>
-                </div>
-                <div
-                  className="meter"
-                  role="progressbar"
-                  aria-label="AI usage this month"
-                  aria-valuenow={Math.round(planProgress)}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                >
-                  <span
-                    style={{ width: `${planProgress}%` }}
-                    className={planProgress > 90 ? '!bg-signal-stop' : planProgress > 75 ? '!bg-signal-warn' : ''}
-                  />
-                </div>
+              <div className="mt-5">
+                <ContextMeter used={Number(planRecordsUsed)} limit={planLimit} />
               </div>
 
               {/* The figures behind the meter, so the card reads at a glance. */}

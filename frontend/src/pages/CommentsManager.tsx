@@ -13,6 +13,7 @@ import {
   X
 } from 'lucide-react';
 import { useToast } from '../context/ToastContext';
+import PressMenu from '../components/PressMenu';
 import { 
   getInstagramSettings, 
   getInstagramMedia, 
@@ -488,9 +489,33 @@ const CommentsManager: React.FC = () => {
                 const initial = (c.username ? c.username.charAt(0) : 'U').toUpperCase();
 
                 return (
-                  <article
+                  <PressMenu
                     key={c.id}
-                    className={`group relative rounded-2xl border transition-all duration-200 p-4 sm:p-4.5 ${
+                    label={`Comment from ${handle}`}
+                    className="w-full rounded-2xl"
+                    items={[
+                      {
+                        label: isTargetReply ? 'Cancel reply' : 'Reply',
+                        icon: <Send />,
+                        onSelect: () => setReplyTargetComment(isTargetReply ? null : c),
+                      },
+                      {
+                        label: isHidden ? 'Unhide comment' : 'Hide comment',
+                        icon: isHidden ? <Eye /> : <EyeOff />,
+                        onSelect: () => {
+                          void handleToggleHide(c);
+                        },
+                      },
+                      {
+                        label: 'Delete comment',
+                        icon: <Trash2 />,
+                        danger: true,
+                        onSelect: () => setCommentToDelete(c),
+                      },
+                    ]}
+                  >
+                  <article
+                    className={`group relative w-full rounded-2xl border transition-all duration-200 p-4 sm:p-4.5 ${
                       isTargetReply
                         ? 'border-purple-400 bg-purple-50/30 ring-2 ring-purple-500/20 shadow-sm'
                         : isHidden
@@ -590,6 +615,7 @@ const CommentsManager: React.FC = () => {
                       </div>
                     )}
                   </article>
+                  </PressMenu>
                 );
               })
             )}

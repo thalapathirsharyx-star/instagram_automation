@@ -10,11 +10,11 @@ import type { Variants } from 'framer-motion';
  * the page, which drops the transforms.
  */
 
-const EASE = [0.22, 1, 0.36, 1] as const;
+const EASE = [0.16, 1, 0.3, 1] as const;
 
 type Tag = 'div' | 'section' | 'span' | 'p' | 'h1' | 'h2' | 'h3' | 'h4' | 'ul' | 'li' | 'a' | 'article';
 
-const VIEWPORT = { once: true, amount: 0.3 } as const;
+const VIEWPORT = { once: true, amount: 0.05 } as const;
 
 interface RevealProps extends React.HTMLAttributes<HTMLElement> {
   as?: Tag;
@@ -25,10 +25,10 @@ interface RevealProps extends React.HTMLAttributes<HTMLElement> {
   immediate?: boolean;
 }
 
-/** Fade and rise into place. */
-export const Reveal: React.FC<RevealProps> = ({ as = 'div', delay = 0, y = 16, immediate, children, ...rest }) => {
+/** Fade and rise into place with Terra's decisive deceleration curve. */
+export const Reveal: React.FC<RevealProps> = ({ as = 'div', delay = 0, y = 24, immediate, children, ...rest }) => {
   const Component = motion[as] as React.ElementType;
-  const target = { opacity: 1, y: 0, transition: { duration: 0.7, delay, ease: EASE } };
+  const target = { opacity: 1, y: 0, transition: { duration: 0.55, delay, ease: EASE } };
   return (
     <Component
       initial={{ opacity: 0, y }}
@@ -46,8 +46,8 @@ const wordContainer = (delay: number, stagger: number): Variants => ({
 });
 
 const wordVariants: Variants = {
-  hidden: { y: '110%' },
-  show: { y: '0%', transition: { duration: 0.8, ease: EASE } },
+  hidden: { opacity: 0, y: 16 },
+  show: { opacity: 1, y: 0, transition: { duration: 0.5, ease: EASE } },
 };
 
 /** One masked token: the word rises out of a clipped line box. */

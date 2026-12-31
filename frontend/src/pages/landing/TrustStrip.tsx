@@ -1,30 +1,38 @@
 import React from 'react';
 import { CheckCircle2, Lock, Bot, Users, Database, Workflow } from 'lucide-react';
 
+const ITEMS = [
+  { label: 'Meta-Approved Graph API', icon: <CheckCircle2 size={15} className="text-emerald-600 shrink-0" /> },
+  { label: 'Official Meta OAuth Security', icon: <Lock size={15} className="text-[#0A0A0A] shrink-0" /> },
+  { label: 'AI-Powered Conversations', icon: <Bot size={15} className="text-[#E8693C] shrink-0" /> },
+  { label: 'Human Takeover Available', icon: <Users size={15} className="text-[#0A0A0A] shrink-0" /> },
+  { label: 'Sheets & CRM Sync', icon: <Database size={15} className="text-[#1463FF] shrink-0" /> },
+  { label: 'Webhook Support', icon: <Workflow size={15} className="text-[#0A0A0A] shrink-0" /> },
+];
+
 export const TrustStrip: React.FC = () => {
   return (
-    <section className="py-7 border-y border-zinc-200/80 dark:border-white/5 bg-zinc-100/40 dark:bg-[#121826]/20 backdrop-blur-xl relative z-10 select-none">
-      <div className="max-w-6xl mx-auto px-6">
-        <div className="flex flex-wrap items-center justify-center gap-x-10 gap-y-4 text-zinc-650 dark:text-zinc-300 text-xs font-bold tracking-wider uppercase">
-          <span className="flex items-center gap-2">
-            <CheckCircle2 size={16} className="text-emerald-500 shrink-0" /> Meta-Approved Graph API
+    <section className="py-5 border-y border-[#0A0A0A]/10 bg-[#ECE8DE]/65 relative z-10 overflow-hidden select-none fz-marquee">
+      <div className="fz-marquee-track items-center gap-10 px-6">
+        {ITEMS.map((item) => (
+          <span
+            key={item.label}
+            className="inline-flex items-center gap-2 text-xs font-bold tracking-wider uppercase text-[#0A0A0A]/80 whitespace-nowrap"
+          >
+            {item.icon}
+            {item.label}
           </span>
-          <span className="flex items-center gap-2">
-            <Lock size={16} className="text-[#38BDF8] shrink-0" /> Official Meta OAuth Security
+        ))}
+        {ITEMS.map((item) => (
+          <span
+            key={`dup-${item.label}`}
+            aria-hidden="true"
+            className="inline-flex items-center gap-2 text-xs font-bold tracking-wider uppercase text-[#0A0A0A]/80 whitespace-nowrap"
+          >
+            {item.icon}
+            {item.label}
           </span>
-          <span className="flex items-center gap-2">
-            <Bot size={16} className="text-[#818CF8] shrink-0" /> AI-Powered Conversations
-          </span>
-          <span className="flex items-center gap-2">
-            <Users size={16} className="text-purple-400 shrink-0" /> Human Takeover Available
-          </span>
-          <span className="flex items-center gap-2">
-            <Database size={16} className="text-blue-400 shrink-0" /> Sheets & CRM Sync
-          </span>
-          <span className="flex items-center gap-2">
-            <Workflow size={16} className="text-pink-400 shrink-0" /> Webhook Support
-          </span>
-        </div>
+        ))}
       </div>
     </section>
   );

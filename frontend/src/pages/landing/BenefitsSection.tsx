@@ -1,173 +1,250 @@
-import React from 'react';
-import { motion } from 'framer-motion';
-import { Bot, Workflow, MessageCircle, Clock, Users } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { motion, useInView, useReducedMotion } from 'framer-motion';
+import { Check, Sparkles } from 'lucide-react';
 import { Reveal, RevealText } from '../../components/motion/Reveal';
 
+const TERRA_EASE = [0.16, 1, 0.3, 1] as const;
+
+const TYPE_PROMPTS = [
+  { query: 'Is the linen set in stock in Medium?', badge: 'Catalog PDF match' },
+  { query: 'Commented "GUIDE" on latest Reel', badge: 'Auto-DM link sent' },
+  { query: 'Do you ship orders to Mumbai?', badge: 'FAQ match ready' },
+];
+
 export const BenefitsSection: React.FC = () => {
-  const benefitsList = [
-    {
-      icon: <Bot size={20} />,
-      title: "Never Miss A Lead",
-      desc: "Reply instantly 24/7. Always capture warm leads when user intent and attention is highest.",
-      pos: "top-[8%] left-[4%] w-[270px]",
-      delay: 0
-    },
-    {
-      icon: <Workflow size={20} />,
-      title: "Qualify Leads Automatically",
-      desc: "Identify serious buyers, extract email/phone contact details, and score interest in-thread.",
-      pos: "top-[8%] right-[4%] w-[270px]",
-      delay: 1.2
-    },
-    {
-      icon: <MessageCircle size={20} />,
-      title: "Convert Comments Into Conversations",
-      desc: "Automatically DM users who comment on your posts or reels to launch automated qualification flows.",
-      pos: "top-[46%] right-[4%] w-[270px]",
-      delay: 2.4
-    },
-    {
-      icon: <Clock size={20} />,
-      title: "Save Hours Every Week",
-      desc: "Eliminate manual copy-pasting, repetitive FAQ handling, and tedious lead logging workflows.",
-      pos: "top-[46%] left-[4%] w-[270px]",
-      delay: 3.6
-    },
-    {
-      icon: <Users size={20} />,
-      title: "Human Takeover Anytime",
-      desc: "Seamlessly pause the AI autopilot to step in and converse with high-value leads manually.",
-      pos: "top-[78%] left-1/2 -translate-x-1/2 w-[270px]",
-      delay: 4.8
+  const gridRef = useRef<HTMLDivElement>(null);
+  const inView = useInView(gridRef, { once: true, amount: 0.05 });
+  const isLiveInView = useInView(gridRef, { amount: 0.15 });
+  const reduceMotion = useReducedMotion();
+  const visible = Boolean(inView || reduceMotion);
+
+  const [promptIdx, setPromptIdx] = useState(0);
+  const [typedLen, setTypedLen] = useState(reduceMotion ? TYPE_PROMPTS[0].query.length : 0);
+  const [pausedByHuman, setPausedByHuman] = useState(false);
+
+  // Terra Card 01 typewriter loop
+  useEffect(() => {
+    const full = TYPE_PROMPTS[promptIdx].query;
+    if (reduceMotion) {
+      setTypedLen(full.length);
+      return;
     }
-  ];
+    if (!isLiveInView) return;
+
+    if (typedLen < full.length) {
+      const t = setTimeout(() => setTypedLen((n) => n + 1), 38);
+      return () => clearTimeout(t);
+    }
+
+    const hold = setTimeout(() => {
+      setPromptIdx((i) => (i + 1) % TYPE_PROMPTS.length);
+      setTypedLen(0);
+    }, 2200);
+    return () => clearTimeout(hold);
+  }, [typedLen, promptIdx, isLiveInView, reduceMotion]);
+
+  const currentPrompt = TYPE_PROMPTS[promptIdx];
 
   return (
-    <section className="py-28 relative bg-[#fafafa] dark:bg-[#09090b]">
-      <div className="max-w-6xl mx-auto px-6">
-        <div className="text-center max-w-2xl mx-auto mb-16">
-          <Reveal as="span" y={8} className="lp-eyebrow">Business Outcomes</Reveal>
-          <RevealText as="h2" className="lp-title text-3xl md:text-5xl font-bold tracking-tight text-zinc-900 dark:text-white mt-3 mb-4 leading-tight">
-            Capture Leads On Autopilot, 24/7
-          </RevealText>
-          <Reveal as="p" delay={0.15} className="text-sm md:text-base text-zinc-600 dark:text-zinc-400 font-medium">
-            Designed to minimize manual workload and maximize conversion rates inside Instagram.
+    <section className="py-20 px-6">
+      <div className="max-w-6xl mx-auto">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-12">
+          <div>
+            <Reveal as="span" y={10} className="lp-eyebrow">Why Flazly</Reveal>
+            <RevealText as="h2" className="lp-title text-3xl md:text-5xl font-bold tracking-tight text-[#0A0A0A] mt-2">
+              Three pillars that turn DMs into pipeline
+            </RevealText>
+          </div>
+          <Reveal as="p" delay={0.1} className="text-sm md:text-base text-[#57564F] max-w-md">
+            Built to answer accurately from your material, capture contact details, and stay out of your team’s way.
           </Reveal>
         </div>
 
-        {/* Desktop Layout: Central AI Engine with connection lines and floating cards */}
-        <div className="hidden md:block relative w-full h-[680px] mx-auto overflow-visible">
-          {/* Dynamic Connection Lines */}
-          <svg className="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 1000 680" fill="none">
-            <defs>
-              <linearGradient id="line-pulse-1" x1="1" y1="1" x2="0" y2="0">
-                <stop offset="0%" stopColor="#4F39F6" stopOpacity="0.1" />
-                <stop offset="50%" stopColor="#38BDF8" stopOpacity="0.8" />
-                <stop offset="100%" stopColor="#4F39F6" stopOpacity="0.1" />
-              </linearGradient>
-              <linearGradient id="line-pulse-2" x1="0" y1="1" x2="1" y2="0">
-                <stop offset="0%" stopColor="#4F39F6" stopOpacity="0.1" />
-                <stop offset="50%" stopColor="#38BDF8" stopOpacity="0.8" />
-                <stop offset="100%" stopColor="#4F39F6" stopOpacity="0.1" />
-              </linearGradient>
-            </defs>
+        {/* Terra 3-Card Choreography: 0ms, 90ms, 180ms stagger, y: 28 -> 0, [0.16, 1, 0.3, 1] */}
+        <div ref={gridRef} className="grid md:grid-cols-3 gap-6">
+          {/* Card 01: Mint — Live Typewriter Input */}
+          <motion.article
+            initial={reduceMotion ? { opacity: 1 } : { opacity: 0, y: 28 }}
+            animate={visible ? { opacity: 1, y: 0 } : undefined}
+            transition={{ duration: 0.55, delay: 0, ease: TERRA_EASE }}
+            className="fz-clay-card is-mint text-[#0A0A0A] min-h-[345px]"
+          >
+            <div>
+              <div className="flex items-center justify-between gap-3 mb-5">
+                <span className="font-mono text-2xl font-bold tracking-tight text-[#0A0A0A]/35">
+                  01
+                </span>
+                <span className="rounded-xl bg-white/85 border border-black/10 px-3 py-1 font-mono text-[10.5px] font-bold uppercase tracking-widest text-[#0A0A0A]">
+                  Autopilot
+                </span>
+              </div>
 
-            {/* Connection lines background */}
-            <path d="M 500 340 C 420 340, 380 115, 310 115" stroke="rgba(129, 140, 248, 0.12)" strokeWidth="2" fill="none" />
-            <path d="M 500 340 C 580 340, 620 115, 690 115" stroke="rgba(129, 140, 248, 0.12)" strokeWidth="2" fill="none" />
-            <path d="M 500 340 C 420 340, 380 373, 310 373" stroke="rgba(129, 140, 248, 0.12)" strokeWidth="2" fill="none" />
-            <path d="M 500 340 C 580 340, 620 373, 690 373" stroke="rgba(129, 140, 248, 0.12)" strokeWidth="2" fill="none" />
-            <path d="M 500 340 L 500 530" stroke="rgba(129, 140, 248, 0.12)" strokeWidth="2" fill="none" />
+              <div className="rounded-2xl bg-white/90 border border-black/8 p-3.5 shadow-xs mb-6 space-y-2.5">
+                <div className="rounded-xl bg-white border border-black/8 px-3 py-2 text-xs font-medium text-[#0A0A0A] min-h-[34px] flex items-center">
+                  <span className="truncate">
+                    {currentPrompt.query.slice(0, typedLen)}
+                    {!reduceMotion && (
+                      <span className="inline-block w-[1.5px] h-3.5 bg-[#0A0A0A] ml-0.5 align-middle animate-pulse" />
+                    )}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2 text-[11px] font-semibold">
+                  <span className="inline-flex items-center gap-1.5 text-[#0A0A0A]">
+                    <span className="w-4 h-4 rounded-md bg-[#FDE351] border border-[#D8B020] flex items-center justify-center text-[10px]">
+                      +
+                    </span>
+                    {currentPrompt.badge}
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-emerald-800">
+                    <Check size={11} strokeWidth={3} /> 24/7
+                  </span>
+                </div>
+              </div>
+            </div>
 
-            {/* Connection lines animated pulses */}
-            <path d="M 500 340 C 420 340, 380 115, 310 115" stroke="url(#line-pulse-1)" strokeWidth="2.5" strokeDasharray="30 150" className="animate-dash" fill="none" />
-            <path d="M 500 340 C 580 340, 620 115, 690 115" stroke="url(#line-pulse-2)" strokeWidth="2.5" strokeDasharray="30 150" className="animate-dash" fill="none" />
-            <path d="M 500 340 C 420 340, 380 373, 310 373" stroke="url(#line-pulse-1)" strokeWidth="2.5" strokeDasharray="30 150" className="animate-dash" fill="none" />
-            <path d="M 500 340 C 580 340, 620 373, 690 373" stroke="url(#line-pulse-2)" strokeWidth="2.5" strokeDasharray="30 150" className="animate-dash" fill="none" />
-            <path d="M 500 340 L 500 530" stroke="url(#line-pulse-1)" strokeWidth="2.5" strokeDasharray="30 150" className="animate-dash" fill="none" />
-          </svg>
+            <div>
+              <h3 className="text-xl font-bold tracking-tight leading-snug mb-2">
+                Never miss a warm DM or story reply
+              </h3>
+              <p className="text-sm leading-relaxed opacity-85">
+                Respond across direct messages, post/reel comment keywords, and story mentions while buyer intent is highest.
+              </p>
+            </div>
+          </motion.article>
 
-          {/* Central AI Engine Dial */}
-          <div className="absolute top-[340px] left-[500px] -translate-x-1/2 -translate-y-1/2 z-20">
-            <div className="relative w-52 h-52 flex items-center justify-center">
-              <div className="absolute w-40 h-40 rounded-full bg-[#4F39F6]/15 dark:bg-[#4F39F6]/25 blur-2xl animate-pulse" />
-              <div className="absolute w-48 h-48 rounded-full border border-dashed border-[#818CF8]/30 animate-spin" style={{ animationDuration: '40s' }} />
-              <div className="absolute w-40 h-40 rounded-full border border-zinc-200/50 dark:border-white/5 animate-spin" style={{ animationDuration: '25s', animationDirection: 'reverse' }} />
+          {/* Card 02: Yellow/Amber — Animated Knowledge Curve & Match Node */}
+          <motion.article
+            initial={reduceMotion ? { opacity: 1 } : { opacity: 0, y: 28 }}
+            animate={visible ? { opacity: 1, y: 0 } : undefined}
+            transition={{ duration: 0.55, delay: 0.09, ease: TERRA_EASE }}
+            className="fz-clay-card is-amber text-[#0A0A0A] min-h-[345px]"
+          >
+            <div>
+              <div className="flex items-center justify-between gap-3 mb-5">
+                <span className="font-mono text-2xl font-bold tracking-tight text-[#0A0A0A]/35">
+                  02
+                </span>
+                <span className="rounded-xl bg-white/85 border border-black/10 px-3 py-1 font-mono text-[10.5px] font-bold uppercase tracking-widest text-[#0A0A0A] hover:bg-[#0A0A0A] hover:text-white transition-colors">
+                  Knowledge
+                </span>
+              </div>
 
-              <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
-                <svg className="absolute w-[184px] h-[184px] animate-spin" style={{ animationDuration: '60s' }} viewBox="0 0 200 200">
-                  <path id="textPathOutcomes" d="M 100, 100 m -76, 0 a 76,76 0 1,1 152,0 a 76,76 0 1,1 -152,0" fill="none" />
-                  <text className="text-[11px] font-bold fill-zinc-650 dark:fill-zinc-350 uppercase tracking-[0.2em] font-sans">
-                    <textPath href="#textPathOutcomes" startOffset="0%">
-                      • Flazly Core AI Engine • Autopilot Mode
-                    </textPath>
-                  </text>
+              <div className="rounded-2xl bg-white/85 border border-black/8 p-3.5 shadow-xs mb-6">
+                <div className="flex items-center justify-between text-[10.5px] font-mono text-[#57564F] mb-2">
+                  <span>Story OCR + Docs</span>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 text-emerald-800 px-2 py-0.5 font-bold">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse" />
+                    MATCHED
+                  </span>
+                </div>
+                <svg viewBox="0 0 220 56" className="w-full h-12 overflow-visible" aria-hidden="true">
+                  <line x1="145" y1="6" x2="145" y2="52" stroke="#0A0A0A" strokeOpacity="0.2" strokeDasharray="3 3" />
+                  <motion.path
+                    d="M 4 38 C 48 36, 86 30, 122 28 C 138 27, 142 16, 152 15 C 172 13, 198 12, 216 12"
+                    fill="none"
+                    stroke="#0A0A0A"
+                    strokeWidth="2.4"
+                    strokeLinecap="round"
+                    initial={reduceMotion ? { pathLength: 1 } : { pathLength: 0 }}
+                    animate={visible ? { pathLength: 1 } : undefined}
+                    transition={{ duration: 0.95, delay: 0.25, ease: TERRA_EASE }}
+                  />
+                  <motion.circle
+                    cx="145"
+                    cy="19"
+                    r="5"
+                    fill="#E8693C"
+                    stroke="#0A0A0A"
+                    strokeWidth="1.5"
+                    animate={reduceMotion ? undefined : { scale: [1, 1.3, 1] }}
+                    transition={{ duration: 1.8, repeat: Infinity, ease: 'easeInOut' }}
+                  />
                 </svg>
-              </div>
-
-              <div className="absolute w-28 h-28 rounded-full bg-gradient-to-b from-white to-zinc-50 dark:from-[#1E293B] dark:to-[#0F172A] border border-zinc-200/50 dark:border-white/10 shadow-[0_10px_25px_rgba(0,0,0,0.1),inset_0_1px_1px_rgba(255,255,255,0.15)] dark:shadow-[0_10px_25px_rgba(0,0,0,0.5),inset_0_1px_1px_rgba(255,255,255,0.05)] flex flex-col items-center justify-center z-10">
-                <div className="w-20 h-20 rounded-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200/80 dark:border-zinc-800 flex items-center justify-center shadow-lg p-4">
-                  <img src="/Dark theme.png" alt="Flazly Logo" className="hidden dark:block w-12 h-12 object-contain" />
-                  <img src="/Light Theme.png" alt="Flazly Logo" className="block dark:hidden w-12 h-12 object-contain" />
+                <div className="flex items-center justify-between text-[10.5px] font-mono text-[#57564F] pt-1">
+                  <span>Catalog.pdf · FAQ · Story image</span>
+                  <Sparkles size={12} className="text-[#0A0A0A]" />
                 </div>
               </div>
             </div>
-          </div>
 
-          {/* Floating Cards */}
-          {benefitsList.map((benefit, idx) => (
-            <motion.div
-              key={idx}
-              className={`absolute ${benefit.pos}`}
-              animate={{ y: [0, -12, 0] }}
-              transition={{
-                duration: 6,
-                repeat: Infinity,
-                ease: "easeInOut",
-                delay: benefit.delay
-              }}
-            >
-              <div className="bg-white dark:bg-[#121826]/40 border border-zinc-200/80 dark:border-white/5 rounded-[24px] p-6 text-left hover:border-[#38BDF8]/20 dark:hover:border-[#38BDF8]/40 transition-all shadow-sm hover:shadow-md flex flex-col justify-between h-full">
-                <div>
-                  <div className="w-10 h-10 rounded-xl bg-sky-500/10 text-[#38BDF8] border border-sky-500/20 flex items-center justify-center mb-4 shrink-0 font-semibold">
-                    {benefit.icon}
+            <div>
+              <h3 className="text-xl font-bold tracking-tight leading-snug mb-2">
+                Replies trained on your own docs
+              </h3>
+              <p className="text-sm leading-relaxed opacity-85">
+                Upload PDFs, text files, FAQ overrides, and business facts—plus Story-reply OCR so Flazly knows which product buyers asked about.
+              </p>
+            </div>
+          </motion.article>
+
+          {/* Card 03: Violet — Interactive Bars + Click-to-Toggle Human Takeover */}
+          <motion.article
+            initial={reduceMotion ? { opacity: 1 } : { opacity: 0, y: 28 }}
+            animate={visible ? { opacity: 1, y: 0 } : undefined}
+            transition={{ duration: 0.55, delay: 0.18, ease: TERRA_EASE }}
+            className="fz-clay-card is-violet text-[#0A0A0A] min-h-[345px]"
+          >
+            <div>
+              <div className="flex items-center justify-between gap-3 mb-5">
+                <span className="font-mono text-2xl font-bold tracking-tight text-[#0A0A0A]/35">
+                  03
+                </span>
+                <span className="rounded-xl bg-white/85 border border-black/10 px-3 py-1 font-mono text-[10.5px] font-bold uppercase tracking-widest text-[#0A0A0A]">
+                  Takeover
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setPausedByHuman((v) => !v)}
+                aria-pressed={pausedByHuman}
+                className="w-full rounded-2xl bg-white/90 border border-black/8 p-3.5 shadow-xs mb-6 text-left cursor-pointer hover:bg-white transition-colors"
+              >
+                <div className="space-y-2.5">
+                  <div className="flex items-center gap-2.5">
+                    <span className="w-5 h-5 rounded-md bg-black/8 font-mono text-[10px] font-bold flex items-center justify-center shrink-0">
+                      AI
+                    </span>
+                    <div className="flex-1 h-4 rounded-md bg-black/8 overflow-hidden">
+                      <motion.div
+                        animate={{ width: pausedByHuman ? '22%' : '82%' }}
+                        transition={{ duration: 0.45, ease: TERRA_EASE }}
+                        className="h-full rounded-md bg-black/22"
+                      />
+                    </div>
                   </div>
-                  <h3 className="text-base font-bold mb-2 text-zinc-900 dark:text-white font-inter">{benefit.title}</h3>
-                  <p className="text-xs text-zinc-650 dark:text-zinc-400 leading-relaxed font-medium font-sans">{benefit.desc}</p>
+                  <div className="flex items-center gap-2.5">
+                    <span className="w-5 h-5 rounded-md bg-[#0A0A0A] font-mono text-[9px] font-bold text-white mockup-dark flex items-center justify-center shrink-0">
+                      YOU
+                    </span>
+                    <div className="flex-1 h-4 rounded-md bg-black/8 overflow-hidden">
+                      <motion.div
+                        animate={{ width: pausedByHuman ? '92%' : '36%' }}
+                        transition={{ duration: 0.45, ease: TERRA_EASE }}
+                        className="h-full rounded-md bg-[#0A0A0A]"
+                      />
+                    </div>
+                    <span className="rounded-md bg-[#FDE351] border border-[#D8B020] px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase text-[#0A0A0A] shrink-0">
+                      {pausedByHuman ? 'Human' : 'Auto'}
+                    </span>
+                  </div>
                 </div>
-              </div>
-            </motion.div>
-          ))}
-        </div>
-
-        {/* Mobile Layout: Stacked Grid */}
-        <div className="md:hidden flex flex-col gap-8">
-          {/* Centered dial header */}
-          <div className="flex items-center justify-center mb-4">
-            <div className="relative w-44 h-44 flex items-center justify-center">
-              <div className="absolute w-36 h-36 rounded-full bg-[#4F39F6]/10 dark:bg-[#4F39F6]/20 blur-xl animate-pulse" />
-              <div className="absolute w-40 h-40 rounded-full border border-dashed border-[#818CF8]/25 animate-spin" style={{ animationDuration: '50s' }} />
-              <div className="absolute w-24 h-24 rounded-full bg-gradient-to-b from-white to-zinc-50 dark:from-[#1E293B] dark:to-[#0F172A] border border-zinc-200/50 dark:border-white/10 shadow-sm flex flex-col items-center justify-center z-10">
-                <div className="w-18 h-18 rounded-full bg-zinc-50 dark:bg-zinc-950 border border-zinc-200/80 dark:border-zinc-800 flex items-center justify-center shadow-md p-3.5">
-                  <img src="/Dark theme.png" alt="Flazly Logo" className="hidden dark:block w-9 h-9 object-contain" />
-                  <img src="/Light Theme.png" alt="Flazly Logo" className="block dark:hidden w-9 h-9 object-contain" />
+                <div className="flex items-center justify-between text-[10.5px] font-mono text-[#57564F] mt-2.5 pt-2 border-t border-black/8">
+                  <span>{pausedByHuman ? 'AI paused cleanly' : 'Click to pause AI'}</span>
+                  <span className="font-semibold text-[#0A0A0A]">Toggle state</span>
                 </div>
-              </div>
+              </button>
             </div>
-          </div>
 
-          {/* Grid cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-            {benefitsList.map((benefit, idx) => (
-              <div key={idx} className="bg-white dark:bg-[#121826]/40 border border-zinc-200/80 dark:border-white/5 rounded-3xl p-6 text-left shadow-sm">
-                <div className="w-10 h-10 rounded-xl bg-sky-500/10 text-[#38BDF8] border border-sky-500/20 flex items-center justify-center mb-4 shrink-0 font-semibold">
-                  {benefit.icon}
-                </div>
-                <h3 className="text-base font-bold mb-2 text-zinc-900 dark:text-white font-inter">{benefit.title}</h3>
-                <p className="text-xs text-zinc-650 dark:text-zinc-400 leading-relaxed font-medium font-sans">{benefit.desc}</p>
-              </div>
-            ))}
-          </div>
+            <div>
+              <h3 className="text-xl font-bold tracking-tight leading-snug mb-2">
+                One-click human takeover anytime
+              </h3>
+              <p className="text-sm leading-relaxed opacity-85">
+                Pause AI automation immediately when a team member steps into the Smart Inbox, and resume autopilot whenever ready.
+              </p>
+            </div>
+          </motion.article>
         </div>
       </div>
     </section>

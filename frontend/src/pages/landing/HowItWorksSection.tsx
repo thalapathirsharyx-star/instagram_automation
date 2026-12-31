@@ -69,7 +69,7 @@ const WebhookFlow: React.FC = () => {
       {DESTINATIONS.map(({ label, icon: Icon, tone, cy }) => (
         <div key={label} className={`lp-flow-dest absolute right-0 ${compact ? 'is-compact' : ''}`} style={{ left: destX, top: cy - DEST_H / 2, height: DEST_H }}>
           <span className={`lp-flow-icon ${tone}`}><Icon size={compact ? 13 : 15} /></span>
-          <span className={`truncate font-semibold text-[#0E0B3D] ${compact ? 'text-[12px]' : 'text-[13px]'}`}>{label}</span>
+          <span className={`truncate font-semibold text-[#0A0A0A] ${compact ? 'text-[12px]' : 'text-[13px]'}`}>{label}</span>
         </div>
       ))}
     </div>
@@ -128,8 +128,8 @@ export const IntegrationsFlowCanvas: React.FC<{ activeStep: number }> = ({ activ
               <div className="lp-flow-note mt-7">
                 <span className="lp-flow-icon is-mint"><Shield size={16} /></span>
                 <span className="flex flex-col">
-                  <span className="text-[13px] font-semibold text-[#0E0B3D]">Meta API Compliance Verified</span>
-                  <span className="text-[12px] text-[#6c6f93]">SSL Encrypted token rotation key</span>
+                  <span className="text-[13px] font-semibold text-[#0A0A0A]">Meta API Compliance Verified</span>
+                  <span className="text-[12px] text-[#57564F]">SSL Encrypted token rotation key</span>
                 </span>
               </div>
             </motion.div>
@@ -144,12 +144,12 @@ export const IntegrationsFlowCanvas: React.FC<{ activeStep: number }> = ({ activ
               </div>
 
               <div className="flex items-center gap-3 py-1">
-                <span className="h-px flex-1 bg-[#E8EBF4]" />
+                <span className="h-px flex-1 bg-[#E4DFD3]" />
                 <span className="lp-flow-pill flex items-center gap-1.5">
                   <span className="lp-flow-live is-accent" aria-hidden="true" />
                   Flazly NLP Processing
                 </span>
-                <span className="h-px flex-1 bg-[#E8EBF4]" />
+                <span className="h-px flex-1 bg-[#E4DFD3]" />
               </div>
 
               <div className="flex flex-col items-end gap-2">
@@ -247,26 +247,26 @@ export const HowItWorksSection: React.FC = () => {
   }, [autoRotate, isInView, isPinned]);
 
   return (
-    <section ref={sectionRef} id="how-it-works" className="py-28 border-t border-zinc-200/80 dark:border-white/5 relative overflow-x-clip bg-gradient-to-b from-[#fafafa] via-zinc-100/50 to-[#fafafa] dark:from-[#09090b] dark:via-[#121826]/30 dark:to-[#09090b]">
+    <section ref={sectionRef} id="how-it-works" className="py-24 border-t border-[#0A0A0A]/10 relative overflow-x-clip bg-[#ECE8DE]/35">
       <div className="max-w-6xl mx-auto px-6 relative z-10">
         {/* The scroll track: tall only while pinned, so each step gets its share of scroll. */}
         <div ref={trackRef} className={isPinned ? 'h-[230vh]' : undefined}>
         <div className={`grid lg:grid-cols-2 gap-16 items-center ${isPinned ? 'sticky' : ''}`} style={isPinned ? { top: PIN_TOP } : undefined}>
           {/* Left Column: 3 Steps */}
           <div className="flex flex-col text-left">
-            <Reveal as="span" y={8} className="lp-eyebrow is-violet">How It Works</Reveal>
-            <RevealText as="h2" className="lp-title text-3xl md:text-5xl font-bold tracking-tight text-zinc-900 dark:text-white mt-3 mb-6">
+            <Reveal as="span" y={8} className="lp-eyebrow">How It Works</Reveal>
+            <RevealText as="h2" className="lp-title text-3xl md:text-5xl font-bold tracking-tight text-[#0A0A0A] mt-3 mb-6">
               3 Steps to Automated Lead Capture
             </RevealText>
-            <Reveal as="p" delay={0.15} className="text-sm md:text-base text-zinc-600 dark:text-zinc-400 font-medium mb-12">
+            <Reveal as="p" delay={0.15} className="text-sm md:text-base text-[#57564F] font-medium mb-12">
               Turn your Instagram profile into a 24/7 lead generation engine in minutes.
             </Reveal>
 
             <div className="relative space-y-6" role="tablist" aria-label="How Flazly Works Steps">
               {/* Progress rail beside the steps while they follow the scroll. */}
               {isPinned && (
-                <span className="absolute -left-4 top-2 bottom-2 w-[2px] rounded-full bg-zinc-200/80" aria-hidden="true">
-                  <motion.span className="absolute inset-x-0 top-0 block h-full origin-top rounded-full bg-[#1463FF]" style={{ scaleY: scrollYProgress }} />
+                <span className="absolute -left-4 top-2 bottom-2 w-[2px] rounded-full bg-[#0A0A0A]/15" aria-hidden="true">
+                  <motion.span className="absolute inset-x-0 top-0 block h-full origin-top rounded-full bg-[#0A0A0A]" style={{ scaleY: scrollYProgress }} />
                 </span>
               )}
               {[
@@ -293,22 +293,20 @@ export const HowItWorksSection: React.FC = () => {
                   onClick={() => goToStep(idx)}
                   className={`flex gap-6 p-4 rounded-2xl cursor-pointer transition-all duration-300 border text-left w-full ${
                     activeStep === idx
-                      ? "bg-white dark:bg-[#121826]/40 border-zinc-200/80 dark:border-white/5 shadow-sm"
+                      ? "bg-white border-[#0A0A0A]/25 shadow-sm ring-1 ring-[#FDE351]"
                       : "border-transparent opacity-65 hover:opacity-100"
                   }`}
                 >
-                  <div className={`w-12 h-12 rounded-2xl flex items-center justify-center font-bold tabular-nums shrink-0 transition-all duration-300 ${
+                  <div className={`w-12 h-12 rounded-2xl flex items-center justify-center font-mono font-bold tabular-nums shrink-0 transition-all duration-300 ${
                     activeStep === idx
-                      ? "bg-[#4F39F6] text-[#FFFFFF] shadow-md shadow-[#4F39F6]/20"
-                      : "bg-[#3B82F6]/10 text-[#38BDF8]"
+                      ? "bg-[#0A0A0A] mockup-dark text-[#FDE351] shadow-md"
+                      : "bg-[#F4F1EA] border border-[#E4DFD3] text-[#0A0A0A]"
                   }`}>
                     {step.step}
                   </div>
                   <div>
-                    <h3 className={`text-base font-bold mb-1 transition-colors duration-300 ${
-                      activeStep === idx ? "text-[#4F39F6] dark:text-[#818CF8]" : "text-zinc-900 dark:text-white"
-                    }`}>{step.title}</h3>
-                    <p className="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed font-medium">{step.desc}</p>
+                    <h3 className="text-base font-bold mb-1 text-[#0A0A0A]">{step.title}</h3>
+                    <p className="text-xs text-[#57564F] leading-relaxed font-medium">{step.desc}</p>
                   </div>
                 </button>
               ))}
@@ -318,7 +316,7 @@ export const HowItWorksSection: React.FC = () => {
           {/* Right Column: Interactive Platform Pipeline */}
           <div className="flex flex-col items-center justify-center">
             <IntegrationsFlowCanvas activeStep={activeStep} />
-            <span className="text-[10px] text-zinc-500 uppercase tracking-widest mt-6">
+            <span className="font-mono text-[10.5px] text-[#57564F] uppercase tracking-widest mt-6">
               Interactive Platform Pipeline
             </span>
           </div>
@@ -327,8 +325,8 @@ export const HowItWorksSection: React.FC = () => {
         </div>
 
         {/* Real-time captured entity cards */}
-        <div className="bg-zinc-100/50 dark:bg-[#121826]/20 border border-zinc-200/80 dark:border-white/5 p-8 rounded-3xl max-w-4xl mx-auto mt-20">
-          <h4 className="text-sm font-bold text-zinc-600 dark:text-zinc-300 uppercase tracking-widest text-center mb-8">
+        <div className="bg-[#FAF8F2] border border-[#E4DFD3] p-8 rounded-[28px] max-w-4xl mx-auto mt-20">
+          <h4 className="font-mono text-xs font-bold text-[#57564F] uppercase tracking-widest text-center mb-8">
             What Flazly AI Captures In Real-Time
           </h4>
           <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
@@ -339,12 +337,12 @@ export const HowItWorksSection: React.FC = () => {
               { label: "Consultation Request", detail: "Prefers Morning slots", badge: "Action" },
               { label: "Purchase Intent", detail: "Ready to order", badge: "Intent" }
             ].map((item, idx) => (
-              <div key={idx} className="bg-white dark:bg-[#121826]/60 border border-zinc-200/80 dark:border-white/5 p-4 rounded-2xl text-left shadow-sm">
-                <span className="text-[8px] font-bold text-[#38BDF8] bg-[#38BDF8]/10 px-2 py-0.5 rounded-full uppercase tracking-wider">
+              <div key={idx} className="bg-white border border-[#E4DFD3] p-4 rounded-2xl text-left shadow-2xs hover:-translate-y-0.5 transition-transform">
+                <span className="font-mono text-[9px] font-bold text-[#0A0A0A] bg-[#FDE351] border border-[#D8B020] px-2 py-0.5 rounded-full uppercase tracking-wider">
                   {item.badge}
                 </span>
-                <span className="text-xs font-bold text-zinc-800 dark:text-white block mt-3 mb-1">{item.label}</span>
-                <span className="text-[10px] text-zinc-500 dark:text-zinc-400 block truncate">{item.detail}</span>
+                <span className="text-xs font-bold text-[#0A0A0A] block mt-3 mb-1">{item.label}</span>
+                <span className="text-[11px] text-[#57564F] block truncate">{item.detail}</span>
               </div>
             ))}
           </div>

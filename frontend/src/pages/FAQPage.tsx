@@ -1,8 +1,12 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { AnimatePresence, motion } from 'framer-motion';
+import { Plus } from 'lucide-react';
 import MarketingLayout from '../components/MarketingLayout';
 import PageCTA from '../components/PageCTA';
 import { Reveal, RevealText } from '../components/motion/Reveal';
+
+const TERRA_EASE = [0.16, 1, 0.3, 1] as const;
 
 const FAQ_GROUPS = [
   {
@@ -67,36 +71,125 @@ const FAQ_GROUPS = [
   },
 ];
 
+const CATEGORIES = ['All', ...FAQ_GROUPS.map((g) => g.group)] as const;
+
 const FAQPage: React.FC = () => {
+  const [selectedCat, setSelectedCat] = useState<string>('All');
+  const [openKey, setOpenKey] = useState<string | null>(FAQ_GROUPS[0].items[0].q);
+
+  const visibleGroups =
+    selectedCat === 'All' ? FAQ_GROUPS : FAQ_GROUPS.filter((g) => g.group === selectedCat);
+
   return (
     <MarketingLayout
       title="FAQ — Flazly"
       description="Answers to common questions about connecting Instagram, AI Knowledge Base, Smart Inbox, pricing plans, Meta messaging windows, and data deletion."
     >
-      <section className="pt-16 pb-10 md:pt-24 px-6 text-center max-w-4xl mx-auto">
-        <Reveal immediate y={8} className="mb-4">
-          <span className="lp-eyebrow">Frequently Asked Questions</span>
-        </Reveal>
-        <RevealText as="h1" immediate delay={0.08} className="text-[36px] sm:text-[48px] font-bold tracking-tight mb-4">
-          Everything you need to know
-        </RevealText>
-        <Reveal as="p" immediate delay={0.18} className="text-base sm:text-lg text-[#535479] max-w-2xl mx-auto">
-          Grouped answers on onboarding, AI replies, plans, and Meta compliance. Still stuck?{' '}
-          <Link to="/contact" className="text-[#1463FF] font-semibold hover:underline">Contact us</Link>.
-        </Reveal>
+      <section className="pt-8 pb-8 md:pt-12 px-4 sm:px-6 max-w-6xl mx-auto">
+        <div className="fz-hero-slab px-6 py-10 sm:px-10 text-center">
+          <Reveal immediate y={8} className="mb-3">
+            <span className="lp-eyebrow">Frequently Asked Questions</span>
+          </Reveal>
+          <RevealText as="h1" immediate delay={0.08} className="text-[36px] sm:text-[48px] font-bold tracking-tight text-[#0A0A0A] mb-4 leading-[1.06]">
+            Everything you need to <span className="fz-sticker">know</span>
+          </RevealText>
+          <Reveal as="p" immediate delay={0.18} className="text-base sm:text-lg text-[#57564F] max-w-2xl mx-auto mb-6">
+            Grouped answers on onboarding, AI replies, plans, and Meta compliance. Still stuck?{' '}
+            <Link to="/contact" className="text-[#0A0A0A] font-bold underline decoration-[#FDE351] decoration-2 underline-offset-4 hover:opacity-80">
+              Contact us
+            </Link>.
+          </Reveal>
+
+          {/* Interactive Category Filter Pills */}
+          <div className="inline-flex flex-wrap justify-center gap-1.5 p-1.5 rounded-2xl sm:rounded-full bg-[#ECE8DE] border border-[#E4DFD3]">
+            {CATEGORIES.map((cat) => {
+              const active = selectedCat === cat;
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setSelectedCat(cat)}
+                  className={`relative px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer transition-colors ${
+                    active ? 'mockup-dark text-[#FDE351]' : 'text-[#57564F] hover:text-[#0A0A0A]'
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="faq-cat-pill"
+                      transition={{ type: 'spring', stiffness: 360, damping: 28 }}
+                      className="absolute inset-0 rounded-full bg-[#0A0A0A] -z-10"
+                    />
+                  )}
+                  <span className="relative z-10">{cat}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
       </section>
 
       <section className="pb-16 px-6 max-w-4xl mx-auto space-y-10">
-        {FAQ_GROUPS.map((section) => (
+        {visibleGroups.map((section) => (
           <div key={section.group}>
-            <h2 className="lp-title text-xl font-bold text-[#0E0B3D] mb-4">{section.group}</h2>
-            <div className="grid gap-4">
-              {section.items.map((item) => (
-                <div key={item.q} className="rounded-2xl border border-[#E8EBF4] bg-white p-6">
-                  <h3 className="text-base font-semibold text-[#0E0B3D] mb-2">{item.q}</h3>
-                  <p className="text-sm text-[#535479] leading-relaxed">{item.a}</p>
-                </div>
-              ))}
+            <div className="flex items-center gap-3 mb-4">
+              <span className="w-4 h-px bg-[#0A0A0A]/45" aria-hidden="true" />
+              <h2 className="font-mono text-xs font-bold uppercase tracking-widest text-[#57564F]">
+                {section.group}
+              </h2>
+            </div>
+
+            <div className="space-y-3">
+              {section.items.map((item) => {
+                const isOpen = openKey === item.q;
+                return (
+                  <div
+                    key={item.q}
+                    className={`rounded-[20px] border transition-colors px-6 py-5 ${
+                      isOpen ? 'bg-white border-[#0A0A0A]/15 shadow-xs' : 'bg-white/85 border-[#E4DFD3] hover:bg-white'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      aria-expanded={isOpen}
+                      onClick={() => setOpenKey(isOpen ? null : item.q)}
+                      className="w-full flex items-center justify-between gap-4 cursor-pointer text-left"
+                    >
+                      <span className="text-base sm:text-lg font-bold text-[#0A0A0A] tracking-tight">
+                        {item.q}
+                      </span>
+                      <span
+                        className={`w-8 h-8 rounded-full border flex items-center justify-center shrink-0 transition-colors ${
+                          isOpen
+                            ? 'bg-[#FDE351] border-[#D8B020] text-[#0A0A0A]'
+                            : 'bg-[#F4F1EA] border-[#E4DFD3] text-[#0A0A0A]'
+                        }`}
+                      >
+                        <motion.span
+                          animate={{ rotate: isOpen ? 45 : 0 }}
+                          transition={{ duration: 0.25, ease: TERRA_EASE }}
+                          className="inline-flex"
+                        >
+                          <Plus size={15} />
+                        </motion.span>
+                      </span>
+                    </button>
+
+                    <AnimatePresence initial={false}>
+                      {isOpen && (
+                        <motion.div
+                          initial={{ height: 0, opacity: 0 }}
+                          animate={{ height: 'auto', opacity: 1 }}
+                          exit={{ height: 0, opacity: 0 }}
+                          transition={{ duration: 0.3, ease: TERRA_EASE }}
+                          className="overflow-hidden"
+                        >
+                          <p className="pt-3 pr-8 text-sm text-[#57564F] leading-relaxed">{item.a}</p>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                );
+              })}
             </div>
           </div>
         ))}

@@ -2,9 +2,10 @@ import React, { useState, useEffect, useRef } from 'react';
 import { getLeads, getMessages, sendMessage, claimConversation, releaseConversation } from '../api/crm.api';
 import type { Lead, Message, ConversationHandoffResult } from '../models/crm.models';
 import { Link, useLocation } from 'react-router-dom';
-import { Send, Loader2, Search, SearchX, Inbox as InboxIcon, MessageCircle, MessagesSquare, ArrowLeft, Sparkles } from 'lucide-react';
+import { Send, Loader2, Search, SearchX, Inbox as InboxIcon, MessageCircle, MessagesSquare, ArrowLeft, Sparkles, Copy, UserCheck, Bot } from 'lucide-react';
 import { useToast } from '../context/ToastContext';
 import { ThreadListSkeleton, ChatSkeleton } from '../components/Skeleton';
+import PressMenu from '../components/PressMenu';
 import { io } from 'socket.io-client';
 
 /** Pulls the API's error message off an axios failure without resorting to `any`. */
@@ -488,22 +489,44 @@ const Inbox: React.FC = () => {
                         <span className="text-[12px] font-medium text-slate-400">{formatTime(msg.created_on)}</span>
                       </div>
 
-                      <div className={`chat-bubble ${kind}`}>
-                        {isComment && (
-                          <span className="chat-comment-tag">
-                            <MessageCircle size={12} aria-hidden="true" /> Comment on a reel or post
-                          </span>
-                        )}
-                        {text?.startsWith('[IMAGE]') ? (
-                          <img
-                            src={text.replace('[IMAGE] ', '')}
-                            alt="Shared by the customer"
-                            className="max-w-full rounded-[10px]"
-                          />
-                        ) : (
-                          <p className="whitespace-pre-wrap">{text}</p>
-                        )}
-                      </div>
+                      <PressMenu
+                        label={`Message from ${author}`}
+                        align={isOutbound ? 'end' : 'start'}
+                        items={[
+                          {
+                            label: 'Copy message',
+                            icon: <Copy />,
+                            onSelect: () => {
+                              navigator.clipboard?.writeText(text || '');
+                              toast.success('Message copied.');
+                            },
+                          },
+                          {
+                            label: isManualMode ? 'Hand back to AI' : 'Take over chat',
+                            icon: isManualMode ? <Bot /> : <UserCheck />,
+                            onSelect: () => {
+                              void handleToggleManualMode();
+                            },
+                          },
+                        ]}
+                      >
+                        <div className={`chat-bubble ${kind}`}>
+                          {isComment && (
+                            <span className="chat-comment-tag">
+                              <MessageCircle size={12} aria-hidden="true" /> Comment on a reel or post
+                            </span>
+                          )}
+                          {text?.startsWith('[IMAGE]') ? (
+                            <img
+                              src={text.replace('[IMAGE] ', '')}
+                              alt="Shared by the customer"
+                              className="max-w-full rounded-[10px]"
+                            />
+                          ) : (
+                            <p className="whitespace-pre-wrap">{text}</p>
+                          )}
+                        </div>
+                      </PressMenu>
 
                       {msg.ai_notes && (
                         <div className="chat-note rounded-xl border border-purple-200/90 bg-purple-50/90 p-3 shadow-2xs">

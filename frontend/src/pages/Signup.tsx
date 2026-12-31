@@ -14,15 +14,15 @@ type SignupErrors = { firstName?: string; companyName?: string; email?: string; 
  * only: the backend's rule (at least 6 characters) is the one enforced.
  */
 const passwordStrength = (value: string): { score: number; label: string; color: string } => {
-  if (!value) return { score: 0, label: '', color: '#eaecf0' };
+  if (!value) return { score: 0, label: '', color: '#e4dfd3' };
   if (value.length < 6) return { score: 1, label: 'Too short', color: '#f04438' };
   // One point for meeting the minimum, one each for length, mixed case, digits and symbols.
   const points = [value.length >= 10, /[a-z]/.test(value) && /[A-Z]/.test(value), /\d/.test(value), /[^A-Za-z0-9]/.test(value)];
   const score = Math.min(1 + points.filter(Boolean).length, 4);
   return [
     { score: 1, label: 'Weak', color: '#f04438' },
-    { score: 2, label: 'Fair', color: '#f79009' },
-    { score: 3, label: 'Good', color: '#315bff' },
+    { score: 2, label: 'Fair', color: '#d97706' },
+    { score: 3, label: 'Good', color: '#0a0a0a' },
     { score: 4, label: 'Strong', color: '#12b76a' },
   ][score - 1];
 };

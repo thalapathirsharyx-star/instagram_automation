@@ -26,17 +26,17 @@ export const MarketingLayout: React.FC<MarketingLayoutProps> = ({
   return (
     <MotionConfig reducedMotion="user">
       <SmoothScroll>
-        <div className="landing-page font-inter selection:bg-[#1463FF]/15 selection:text-[#0E0B3D] min-h-screen relative overflow-x-clip">
+        <div className="landing-page font-inter selection:bg-[#FDE351]/40 selection:text-[#0A0A0A] min-h-screen relative overflow-x-clip">
           <a
             href="#main-content"
-            className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[999999] focus:px-4 focus:py-2 focus:bg-sky-500 focus:text-slate-950 focus:font-bold focus:rounded-lg focus:shadow-xl focus:outline-none"
+            className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[999999] focus:px-4 focus:py-2 focus:bg-[#FDE351] focus:text-[#0A0A0A] focus:font-bold focus:rounded-lg focus:shadow-xl focus:outline-none"
           >
             Skip to main content
           </a>
 
           <Navbar />
 
-          <main id="main-content" tabIndex={-1} className="relative z-[1] pt-[72px] outline-none">
+          <main id="main-content" tabIndex={-1} className="relative z-[1] pt-[76px] md:pt-[84px] outline-none">
             {children}
           </main>
 

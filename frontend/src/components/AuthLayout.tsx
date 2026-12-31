@@ -1,6 +1,16 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Check, ShieldCheck, Sparkles } from 'lucide-react';
+import { PixelBackground } from './PixelBackground';
+
+const AUTH_PIXEL_COLORS = [
+  '#26241F',
+  '#1F1D19',
+  '#191814',
+  '#141310',
+  '#0F0E0C',
+  '#0A0A0A',
+] as const;
 
 /** Instagram's camera glyph, drawn inline: lucide no longer ships brand icons. */
 const InstagramGlyph: React.FC<{ size?: number }> = ({ size = 16 }) => (
@@ -21,9 +31,11 @@ const BENEFITS = [
 const Logo: React.FC<{ className?: string; size?: 'sm' | 'md' }> = ({ className = '', size = 'md' }) => (
   <Link to="/" className={`auth-logo ${size === 'sm' ? 'is-small' : ''} ${className}`} aria-label="Flazly home">
     <span className="auth-logo-mark">
-      <img src="/Light Theme.png" alt="" />
+      <img src="/Dark theme.png" alt="" />
     </span>
-    <span className="auth-logo-word">Flazly</span>
+    <span className="auth-logo-word">
+      Flaz<span className="text-[#FDE351]">ly</span>
+    </span>
   </Link>
 );
 
@@ -36,13 +48,14 @@ interface AuthLayoutProps {
 }
 
 /**
- * The frame every signed-out account page shares: a cobalt brand panel on the
+ * The frame every signed-out account page shares: an obsidian brand panel on the
  * left (wide screens) and the page's form, centred, on the right. On narrow
  * screens the brand panel collapses into a compact header above the form.
  */
 const AuthLayout: React.FC<AuthLayoutProps> = ({ title, description, children }) => (
   <div className="auth-surface auth-split">
     <aside className="auth-brand" aria-label="About Flazly">
+      <PixelBackground colors={AUTH_PIXEL_COLORS} columns={40} rows={48} originX={0.25} originY={0.2} grain={0.16} />
       {/* Geometry: two rings, a soft disc and a faint dot grid, all decorative. */}
       <div className="auth-brand-art" aria-hidden="true">
         <span className="auth-ring is-large" />

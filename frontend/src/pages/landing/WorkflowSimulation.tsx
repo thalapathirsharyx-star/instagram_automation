@@ -1,138 +1,148 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useInView } from 'framer-motion';
+import { motion, AnimatePresence, useInView, useReducedMotion } from 'framer-motion';
 import {
   MessageCircle,
   Bot,
   Users,
   Database,
   Send,
-  DollarSign
+  CheckCircle2,
 } from 'lucide-react';
+
+const TERRA_EASE = [0.16, 1, 0.3, 1] as const;
 
 export const WorkflowSimulation: React.FC = () => {
   const [activeStep, setActiveStep] = useState(0);
+  const [paused, setPaused] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
-  const isInView = useInView(containerRef, { margin: "100px" });
+  const isInView = useInView(containerRef, { amount: 0.2 });
+  const reduceMotion = useReducedMotion();
 
   const steps = [
     {
-      title: "Instagram DM",
-      icon: <MessageCircle size={18} />,
-      badge: "Inbound",
-      detail: "Alex DMs: 'Hey, do you ship to UK?'",
-      glow: "from-[#38BDF8] to-[#3B82F6]",
-      color: "text-[#38BDF8] bg-[#38BDF8]/10 border-[#38BDF8]/20"
+      title: 'Instagram DM',
+      icon: <MessageCircle size={17} />,
+      badge: 'Inbound',
+      detail: "Alex DMs: 'Hey, do you ship nationwide?'",
     },
     {
-      title: "AI Agent",
-      icon: <Bot size={18} />,
-      badge: "Flazly AI",
-      detail: "Flazly detects intent & matches your Knowledge Base",
-      glow: "from-[#3B82F6] to-[#6366F1]",
-      color: "text-[#3B82F6] bg-[#3B82F6]/10 border-[#3B82F6]/20"
+      title: 'AI Agent',
+      icon: <Bot size={17} />,
+      badge: 'Flazly AI',
+      detail: 'Flazly detects intent & matches your Knowledge Base',
     },
     {
-      title: "Lead Qualification",
-      icon: <Users size={18} />,
-      badge: "Scoring",
-      detail: "Email & location captured automatically",
-      glow: "from-[#6366F1] to-[#38BDF8]",
-      color: "text-[#6366F1] bg-[#6366F1]/10 border-[#6366F1]/20"
+      title: 'Lead Qualification',
+      icon: <Users size={17} />,
+      badge: 'Scoring',
+      detail: 'Email & product interest captured automatically',
     },
     {
-      title: "CRM Sync",
-      icon: <Database size={18} />,
-      badge: "Integration",
-      detail: "Synced to Google Sheets & HubSpot",
-      glow: "from-[#38BDF8] to-[#3B82F6]",
-      color: "text-[#38BDF8] bg-[#38BDF8]/10 border-[#38BDF8]/20"
+      title: 'CRM Sync',
+      icon: <Database size={17} />,
+      badge: 'Integration',
+      detail: 'Synced to Google Sheets & HubSpot',
     },
     {
-      title: "Lead Handoff",
-      icon: <Send size={18} />,
-      badge: "CRM Sync",
-      detail: "Qualified lead synced to your database",
-      glow: "from-[#3B82F6] to-[#6366F1]",
-      color: "text-[#3B82F6] bg-[#38BDF8]/10 border-[#38BDF8]/20"
+      title: 'Lead Handoff',
+      icon: <Send size={17} />,
+      badge: 'Human Option',
+      detail: 'One-click human takeover available in Smart Inbox',
     },
     {
-      title: "Revenue",
-      icon: <DollarSign size={18} />,
-      badge: "Sale Closed",
-      detail: "Pipeline updated: +$499 Revenue",
-      glow: "from-[#6366F1] to-[#38BDF8]",
-      color: "text-emerald-700 bg-emerald-500/10 border-emerald-500/20"
-    }
+      title: 'Pipeline Ready',
+      icon: <CheckCircle2 size={17} />,
+      badge: 'Qualified',
+      detail: 'Lead status updated & tagged in CRM',
+    },
   ];
 
   useEffect(() => {
-    if (!isInView) return;
+    if (!isInView || paused || reduceMotion) return;
     const interval = setInterval(() => {
       setActiveStep((prev) => (prev + 1) % steps.length);
-    }, 3500);
+    }, 3200);
     return () => clearInterval(interval);
-  }, [isInView, steps.length]);
+  }, [isInView, paused, reduceMotion, steps.length]);
+
+  const handleSelect = (idx: number) => {
+    setPaused(true);
+    setActiveStep(idx);
+  };
 
   return (
-    <div ref={containerRef} className="w-full bg-[#121826]/40 border border-white/5 p-6 md:p-8 rounded-3xl backdrop-blur-xl relative overflow-hidden shadow-2xl">
-      {/* Background soft glows */}
-      <div className="absolute top-0 right-0 w-64 h-64 bg-[#3B82F6]/5 blur-[80px] rounded-full pointer-events-none" />
-      <div className="absolute bottom-0 left-0 w-64 h-64 bg-[#6366F1]/5 blur-[80px] rounded-full pointer-events-none" />
-
+    <div
+      ref={containerRef}
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      className="w-full bg-[#FAF8F2] border border-[#E4DFD3] p-6 md:p-8 rounded-[30px] relative overflow-hidden shadow-[0_24px_60px_-28px_rgba(10,10,10,0.16)]"
+    >
       {/* Header bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-6 border-b border-white/5 mb-8">
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-5 border-b border-[#E4DFD3] mb-7">
         <div className="flex items-center gap-2">
-          <div className="w-2.5 h-2.5 rounded-full bg-[#FF6B8A]" />
-          <div className="w-2.5 h-2.5 rounded-full bg-[#FFD166]" />
-          <div className="w-2.5 h-2.5 rounded-full bg-[#4CD38A]" />
-          <span className="text-xs text-[#535479] uppercase tracking-wide font-semibold ml-2">
+          <div className="w-2.5 h-2.5 rounded-full bg-[#E8693C]" />
+          <div className="w-2.5 h-2.5 rounded-full bg-[#FDE351]" />
+          <div className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
+          <span className="font-mono text-[11px] text-[#57564F] uppercase tracking-widest font-semibold ml-2">
             Live autopilot simulation
           </span>
         </div>
-        <div className="text-xs text-[#0F4FD6] bg-[#EEF4FF] px-3 py-1 rounded-full border border-[#1463FF]/20 flex items-center gap-1.5 select-none font-semibold">
-          <span className="w-1.5 h-1.5 rounded-full bg-[#38BDF8] animate-pulse" /> Autopilot Active
+        <div className="text-xs font-mono text-[#0A0A0A] bg-[#FDE351] border border-[#D8B020] px-3 py-1 rounded-full flex items-center gap-1.5 select-none font-bold uppercase tracking-wider">
+          <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse" /> Autopilot Active
         </div>
       </div>
 
-      {/* Grid of Steps */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 relative z-10">
+      {/* Grid of 6 Interactive Steps */}
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3.5 relative z-10">
         {steps.map((step, idx) => {
           const isSelected = activeStep === idx;
           const isPassed = activeStep > idx;
 
           return (
             <button
-              key={idx}
+              key={step.title}
               type="button"
-              onClick={() => setActiveStep(idx)}
-              className={`flex flex-col p-4 rounded-2xl border transition-all duration-300 cursor-pointer text-left h-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1463FF] ${
+              onClick={() => handleSelect(idx)}
+              className={`relative flex flex-col p-4 rounded-2xl border transition-colors duration-200 cursor-pointer text-left h-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0A0A0A] ${
                 isSelected
-                  ? "bg-white border-[#1463FF] shadow-[0_10px_24px_-10px_rgba(20,99,255,0.35)] ring-4 ring-[#1463FF]/10"
+                  ? 'bg-white border-[#0A0A0A] shadow-md ring-2 ring-[#FDE351]'
                   : isPassed
-                    ? "bg-white border-[#E2E6F0]"
-                    : "bg-[#F7F9FC] border-transparent hover:border-[#E2E6F0]"
+                    ? 'bg-white border-[#E4DFD3]'
+                    : 'bg-[#F4F1EA] border-transparent hover:border-[#E4DFD3]'
               }`}
             >
-              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 mb-3 w-full">
-                <span className={`whitespace-nowrap text-[11px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wide ${
-                  isSelected ? "bg-[#1463FF] text-[#FFFFFF]" : isPassed ? "bg-[#E6F3EC] text-[#1F6B3A]" : "bg-[#EBEEF6] text-[#535479]"
-                }`}>
-                  Step {idx + 1}
+              <div className="flex flex-wrap items-center justify-between gap-1.5 mb-3 w-full">
+                <span
+                  className={`whitespace-nowrap font-mono text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider ${
+                    isSelected
+                      ? 'bg-[#0A0A0A] mockup-dark text-[#FDE351]'
+                      : isPassed
+                        ? 'bg-emerald-100 text-emerald-900'
+                        : 'bg-[#E4DFD3] text-[#57564F]'
+                  }`}
+                >
+                  0{idx + 1}
                 </span>
-                <span className={`whitespace-nowrap text-[11px] font-semibold ${isSelected ? "text-[#1463FF]" : "text-[#535479]"}`}>
+                <span className="whitespace-nowrap text-[10.5px] font-semibold text-[#57564F]">
                   {step.badge}
                 </span>
               </div>
 
-              <div className={`w-8 h-8 rounded-xl border flex items-center justify-center mb-3 transition-colors ${step.color}`}>
+              <div
+                className={`w-8 h-8 rounded-xl border flex items-center justify-center mb-3 transition-colors ${
+                  isSelected
+                    ? 'bg-[#FDE351] border-[#D8B020] text-[#0A0A0A]'
+                    : 'bg-white border-[#E4DFD3] text-[#0A0A0A]'
+                }`}
+              >
                 {step.icon}
               </div>
 
-              <span className="text-sm font-semibold text-[#0E0B3D] mb-1 block">
+              <span className="text-sm font-bold text-[#0A0A0A] mb-1 block">
                 {step.title}
               </span>
 
-              <p className="text-[12.5px] text-[#535479] leading-snug mt-auto">
+              <p className="text-[12px] text-[#57564F] leading-snug mt-auto">
                 {step.detail}
               </p>
             </button>
@@ -140,23 +150,32 @@ export const WorkflowSimulation: React.FC = () => {
         })}
       </div>
 
-      {/* Console details of currently active step */}
-      <div className="mockup-dark mt-8 bg-[#0E0B3D] p-5 rounded-2xl text-left font-mono relative">
-        <div className="text-[11px] text-[#A9ABC9] uppercase tracking-widest mb-3 flex items-center justify-between">
-          <span>Simulation Logs</span>
-          <span className="text-[#8FB4FF] font-bold">Step {activeStep + 1} / 6</span>
+      {/* Console details of active step in Dark Bento */}
+      <div className="mockup-dark fz-dark-grid mt-7 bg-[#0A0A0A] border border-white/10 p-5 sm:p-6 rounded-2xl text-left font-mono relative overflow-hidden">
+        <div className="text-[11px] text-white/55 uppercase tracking-widest mb-3 flex items-center justify-between">
+          <span>Pipeline Step Telemetry</span>
+          <span className="text-[#FDE351] font-bold">Step {activeStep + 1} / 6</span>
         </div>
-        <div className="text-[13px] leading-relaxed space-y-1 text-[#C9CBE3]">
-          <p className="text-white font-semibold">
-            &gt; Initializing pipeline flow node: {steps[activeStep].title.toUpperCase()}
-          </p>
-          <p className="text-[#A9ABC9]">
-            [STATUS] Node connected. Status: SUCCESS. Latency: 0.120s
-          </p>
-          <p className="text-[#8FB4FF] font-medium">
-            [DATA] {steps[activeStep].detail}
-          </p>
-        </div>
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={activeStep}
+            initial={{ opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.2, ease: TERRA_EASE }}
+            className="text-[13px] leading-relaxed space-y-1 text-white/80"
+          >
+            <p className="text-white font-semibold">
+              &gt; Node: {steps[activeStep].title.toUpperCase()}
+            </p>
+            <p className="text-white/60">
+              [STATUS] Meta Graph API webhook synced · Verification active
+            </p>
+            <p className="text-[#FDE351] font-medium">
+              [DETAIL] {steps[activeStep].detail}
+            </p>
+          </motion.div>
+        </AnimatePresence>
       </div>
     </div>
   );
