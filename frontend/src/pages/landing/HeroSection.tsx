@@ -86,7 +86,7 @@ export const HeroSection: React.FC = () => {
             <Sparkles size={14} className="text-[#1463FF]" /> No credit card required
           </span>
           <span className="hidden sm:inline">•</span>
-          <span>1-Click Meta OAuth setup</span>
+          <span>Meta-Approved App · 1-Click OAuth</span>
           <span className="hidden sm:inline">•</span>
           <span>Cancel anytime</span>
         </Reveal>

@@ -6,8 +6,8 @@ import { Reveal, RevealText, Stagger, StaggerItem } from '../../components/motio
 export const SecuritySection: React.FC = () => {
   const securityFeatures = [
     {
-      title: "Built on Meta Graph API",
-      desc: "Connects securely using the Instagram Messaging API. Built to strictly adhere to Meta's developer policies."
+      title: "Meta-Approved Graph API",
+      desc: "Passed Meta App Review with approved permissions for Instagram Messaging, Comment Management, and Human Agent replies—built to strictly adhere to Meta's developer policies."
     },
     {
       title: "Secure OAuth Authentication",

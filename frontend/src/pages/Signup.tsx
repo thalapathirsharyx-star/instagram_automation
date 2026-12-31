@@ -293,8 +293,8 @@ const Signup: React.FC = () => {
         </div>
       )}
 
-      <form onSubmit={handleSignup} noValidate className="space-y-3.5">
-        <div className="grid gap-3.5 sm:grid-cols-2">
+      <form onSubmit={handleSignup} noValidate className="space-y-2.5">
+        <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <label className="field-label" htmlFor="firstName">Full name</label>
             <div className="field-icon">
@@ -355,90 +355,92 @@ const Signup: React.FC = () => {
           {fieldError('email')}
         </div>
 
-        <div>
-          <label className="field-label" htmlFor="password">Password</label>
-          <div className="field-icon">
-            <Lock size={16} />
-            <input
-              type={showPassword ? 'text' : 'password'}
-              id="password"
-              name="new-password"
-              autoComplete="new-password"
-              className="field pr-11"
-              placeholder="At least 6 characters"
-              value={formData.password}
-              onChange={handleChange}
-              required
-              minLength={6}
-              {...invalidProps('password')}
-            />
-            <button
-              type="button"
-              className="btn btn-ghost btn-icon btn-sm absolute right-1.5 top-1/2 z-10 -translate-y-1/2"
-              aria-label={showPassword ? 'Hide password' : 'Show password'}
-              aria-pressed={showPassword}
-              onClick={() => setShowPassword(!showPassword)}
-            >
-              {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-            </button>
-          </div>
-          {fieldError('password') ?? (
-            <div id="password-strength" aria-live="polite">
-              <div className="mt-2.5 flex h-4 items-center gap-3">
-                <div className="auth-strength flex-1 !mt-0" aria-hidden="true">
-                  {[0, 1, 2, 3].map((i) => (
-                    <span key={i} style={i < strength.score ? { background: strength.color } : undefined} />
-                  ))}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label className="field-label" htmlFor="password">Password</label>
+            <div className="field-icon">
+              <Lock size={16} />
+              <input
+                type={showPassword ? 'text' : 'password'}
+                id="password"
+                name="new-password"
+                autoComplete="new-password"
+                className="field pr-11"
+                placeholder="At least 6 characters"
+                value={formData.password}
+                onChange={handleChange}
+                required
+                minLength={6}
+                {...invalidProps('password')}
+              />
+              <button
+                type="button"
+                className="btn btn-ghost btn-icon btn-sm absolute right-1.5 top-1/2 z-10 -translate-y-1/2"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                aria-pressed={showPassword}
+                onClick={() => setShowPassword(!showPassword)}
+              >
+                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </div>
+            {fieldError('password') ?? (
+              <div id="password-strength" aria-live="polite">
+                <div className="mt-2 flex h-4 items-center gap-3">
+                  <div className="auth-strength flex-1 !mt-0" aria-hidden="true">
+                    {[0, 1, 2, 3].map((i) => (
+                      <span key={i} style={i < strength.score ? { background: strength.color } : undefined} />
+                    ))}
+                  </div>
+                  {strength.label && (
+                    <span className="shrink-0 text-[12px] font-semibold leading-4" style={{ color: strength.color }}>
+                      {strength.label}
+                    </span>
+                  )}
                 </div>
-                {strength.label && (
-                  <span className="shrink-0 text-[12px] font-semibold leading-4" style={{ color: strength.color }}>
-                    {strength.label}
+                <p className="field-hint">8+ chars, letters &amp; numbers.</p>
+              </div>
+            )}
+          </div>
+
+          <div>
+            <label className="field-label" htmlFor="confirmPassword">Confirm password</label>
+            <div className="field-icon">
+              <Lock size={16} />
+              <input
+                type={showPassword ? 'text' : 'password'}
+                id="confirmPassword"
+                name="confirm-password"
+                autoComplete="new-password"
+                className="field"
+                placeholder="Re-enter password"
+                value={formData.confirmPassword}
+                onChange={handleChange}
+                required
+                {...invalidProps('confirmPassword')}
+              />
+            </div>
+            {fieldError('confirmPassword') ?? (
+              // Live match feedback, the counterpart of the strength meter above.
+              <p id="confirm-status" className="field-hint flex items-center gap-1.5" aria-live="polite">
+                {!formData.confirmPassword ? (
+                  'Type the same password again.'
+                ) : passwordsMatch ? (
+                  <span className="flex items-center gap-1.5 font-medium text-[#067647]">
+                    <CheckCircle2 size={14} aria-hidden="true" /> Passwords match
+                  </span>
+                ) : (
+                  <span className="flex items-center gap-1.5 font-medium text-[#B54708]">
+                    <AlertCircle size={14} aria-hidden="true" /> Passwords don't match yet
                   </span>
                 )}
-              </div>
-              <p className="field-hint">8+ characters, with letters, numbers and symbols.</p>
-            </div>
-          )}
-        </div>
-
-        <div>
-          <label className="field-label" htmlFor="confirmPassword">Confirm password</label>
-          <div className="field-icon">
-            <Lock size={16} />
-            <input
-              type={showPassword ? 'text' : 'password'}
-              id="confirmPassword"
-              name="confirm-password"
-              autoComplete="new-password"
-              className="field"
-              placeholder="Re-enter your password"
-              value={formData.confirmPassword}
-              onChange={handleChange}
-              required
-              {...invalidProps('confirmPassword')}
-            />
+              </p>
+            )}
           </div>
-          {fieldError('confirmPassword') ?? (
-            // Live match feedback, the counterpart of the strength meter above.
-            <p id="confirm-status" className="field-hint flex items-center gap-1.5" aria-live="polite">
-              {!formData.confirmPassword ? (
-                'Type the same password again.'
-              ) : passwordsMatch ? (
-                <span className="flex items-center gap-1.5 font-medium text-[#067647]">
-                  <CheckCircle2 size={14} aria-hidden="true" /> Passwords match
-                </span>
-              ) : (
-                <span className="flex items-center gap-1.5 font-medium text-[#B54708]">
-                  <AlertCircle size={14} aria-hidden="true" /> Passwords don't match yet
-                </span>
-              )}
-            </p>
-          )}
         </div>
 
         {/* Compliance & Consent Checkboxes (Un-preselected, mandatory legal acceptance & optional marketing) */}
-        <div className="space-y-3 pt-3">
-          <label className="flex items-start gap-3 cursor-pointer select-none">
+        <div className="space-y-1.5 pt-0.5">
+          <label className="flex items-start gap-2.5 cursor-pointer select-none">
             <input
               type="checkbox"
               id="agreeToTerms"
@@ -452,7 +454,7 @@ const Signup: React.FC = () => {
               aria-invalid={termsError ? true : undefined}
               className="mt-0.5 h-4 w-4 rounded border-hairline accent-viridian cursor-pointer shrink-0"
             />
-            <span className="text-[13px] leading-snug text-ink-soft">
+            <span className="text-[12px] leading-snug text-ink-soft">
               I certify that I am at least 18 years old and I agree to the{' '}
               <Link to="/terms" target="_blank" rel="noopener noreferrer" className="auth-link font-medium text-ink underline">Terms of Service</Link>{' '}
               and{' '}
@@ -466,7 +468,7 @@ const Signup: React.FC = () => {
             </p>
           )}
 
-          <label className="flex items-start gap-3 cursor-pointer select-none">
+          <label className="flex items-start gap-2.5 cursor-pointer select-none">
             <input
               type="checkbox"
               id="marketingConsent"
@@ -474,13 +476,13 @@ const Signup: React.FC = () => {
               onChange={(e) => setMarketingConsent(e.target.checked)}
               className="mt-0.5 h-4 w-4 rounded border-hairline accent-viridian cursor-pointer shrink-0"
             />
-            <span className="text-[13px] leading-snug text-ink-soft">
+            <span className="text-[12px] leading-snug text-ink-soft">
               (Optional) Send me product updates, automation tips, and occasional promotional offers via email. You can unsubscribe at any time.
             </span>
           </label>
         </div>
 
-        <button type="submit" className="btn btn-primary btn-lg btn-block group !mt-5" disabled={isLoading} aria-busy={isLoading || undefined}>
+        <button type="submit" className="btn btn-primary btn-lg btn-block group !mt-3" disabled={isLoading} aria-busy={isLoading || undefined}>
           {isLoading ? (
             <>
               <Loader2 size={18} className="animate-spin" />
@@ -501,7 +503,7 @@ const Signup: React.FC = () => {
       {/* Social OAuth Buttons. Facebook is full-width and above Google — App Review
           rejected a submission under Platform Term 7.a for a hard-to-find Facebook
           Login button, so keep this prominent and explicitly labelled. */}
-      <div className="space-y-3">
+      <div className="grid gap-2.5 sm:grid-cols-2">
         <button
           type="button"
           id="facebook-login-btn"
@@ -509,12 +511,12 @@ const Signup: React.FC = () => {
           onClick={handleFacebookSignIn}
           disabled={isFacebookLoading}
           aria-busy={isFacebookLoading || undefined}
-          className="auth-facebook w-full px-4 bg-[#1877F2] hover:bg-[#166fe5] text-white rounded-xl font-semibold transition-colors duration-200 flex items-center justify-center gap-2.5 cursor-pointer disabled:opacity-75"
+          className="auth-facebook w-full px-3 bg-[#1877F2] hover:bg-[#166fe5] text-white font-semibold transition-colors duration-200 flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer disabled:opacity-75"
         >
           {isFacebookLoading ? (
-            <Loader2 size={20} className="animate-spin text-white" />
+            <Loader2 size={18} className="animate-spin text-white" />
           ) : (
-            <svg className="w-5 h-5 shrink-0 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+            <svg className="w-4 h-4 shrink-0 fill-current" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
             </svg>
           )}
@@ -527,12 +529,12 @@ const Signup: React.FC = () => {
           onClick={() => handleGoogleSignIn()}
           disabled={isGoogleLoading}
           aria-busy={isGoogleLoading || undefined}
-          className="btn btn-lg btn-block"
+          className="btn btn-lg btn-block px-3 whitespace-nowrap"
         >
           {isGoogleLoading ? (
-            <Loader2 size={18} className="animate-spin" />
+            <Loader2 size={16} className="animate-spin" />
           ) : (
-            <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" aria-hidden="true">
               <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" />
               <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" />
               <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" fill="#FBBC05" />
@@ -543,7 +545,7 @@ const Signup: React.FC = () => {
         </button>
       </div>
 
-      <p className="mt-6 text-center text-[14px] text-ink-soft">
+      <p className="mt-3.5 text-center text-[13px] text-ink-soft">
         Already have an account?{' '}
         <Link to="/login" className="auth-link">Sign in</Link>
       </p>

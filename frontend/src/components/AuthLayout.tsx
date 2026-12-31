@@ -125,7 +125,7 @@ const AuthLayout: React.FC<AuthLayoutProps> = ({ title, description, children })
 
 /** Page heading for the form side: title and one line of context. */
 export const AuthHeading: React.FC<{ title: string; subtitle: React.ReactNode }> = ({ title, subtitle }) => (
-  <div className="mb-7">
+  <div className="mb-4">
     <h1 className="auth-title">{title}</h1>
     <p className="auth-subtitle">{subtitle}</p>
   </div>

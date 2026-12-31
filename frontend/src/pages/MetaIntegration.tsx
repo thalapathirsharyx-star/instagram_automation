@@ -333,7 +333,9 @@ const MetaIntegration: React.FC = () => {
               {isConnecting ? <RefreshCw className="animate-spin" size={17} /> : <Link2 size={17} />}
               {isConnecting ? 'Connecting…' : 'Connect with Facebook'}
             </button>
-            <p className="mt-3 text-[13px] text-ink-soft">Takes about a minute. No password is shared with Flazly.</p>
+            <p className="mt-3 text-[13px] text-ink-soft">
+              Meta-approved app · Official OAuth — takes about a minute, and no password is shared with Flazly.
+            </p>
           </div>
         )}
       </section>
