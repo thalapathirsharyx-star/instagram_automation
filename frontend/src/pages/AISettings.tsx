@@ -3,6 +3,9 @@ import { Bot, Save, Loader2, MessageSquare, Sparkles, Cpu, Lightbulb, CheckCircl
 import { getAIPrompt, updateAIPrompt } from '../api/crm.api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { planHasFullAi } from '../lib/planLimits';
+import { DetailPageSkeleton } from '../components/Skeleton';
+import { RetryNotice } from '../components/RetryNotice';
 import UpgradeOverlay from '../components/UpgradeOverlay';
 
 const tonePrompts: Record<string, string> = {
@@ -27,29 +30,31 @@ const AISettings: React.FC = () => {
   const { user } = useAuth();
   const { toast } = useToast();
   const currentPlan = user?.company?.plan || 'Free';
-  const hasProPlan = ['Pro', 'Business', 'Advanced'].includes(currentPlan);
+  const hasProPlan = planHasFullAi(currentPlan);
   const [prompt, setPrompt] = useState('');
   // What the server has, so the page can say whether there is anything to save.
   const [savedPrompt, setSavedPrompt] = useState('');
   const tone = toneInPrompt(prompt);
   const isDirty = prompt !== savedPrompt;
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [showUpgradePrompt, setShowUpgradePrompt] = useState(false);
 
   useEffect(() => {
-    fetchPrompt();
+    void fetchPrompt();
   }, []);
 
   const fetchPrompt = async () => {
     try {
       setIsLoading(true);
+      setLoadError(null);
       const res = await getAIPrompt();
       setPrompt(res?.Data?.prompt || '');
       setSavedPrompt(res?.Data?.prompt || '');
     } catch (error) {
       console.error('Error fetching prompt:', error);
-      toast.error('Failed to load AI prompt');
+      setLoadError('Unable to load system instructions. Retry to avoid overwriting your saved prompt.');
     } finally {
       setIsLoading(false);
     }
@@ -93,12 +98,23 @@ const AISettings: React.FC = () => {
   };
 
   if (isLoading) {
+    return <DetailPageSkeleton />;
+  }
+
+  if (loadError) {
     return (
       <div className="page">
-        <div className="surface empty">
-          <Loader2 size={22} className="animate-spin text-ink-faint" />
-          <p className="empty-body">Loading your AI persona…</p>
+        <div className="page-head">
+          <div>
+            <h1 className="page-title">AI persona</h1>
+            <p className="page-sub">Define the core personality, rules of engagement, and base logic for your AI conversational agent.</p>
+          </div>
         </div>
+        <RetryNotice
+          title="Could not load AI persona"
+          message={loadError}
+          onRetry={() => void fetchPrompt()}
+        />
       </div>
     );
   }
@@ -173,7 +189,11 @@ const AISettings: React.FC = () => {
                   key={t}
                   onClick={() => handleToneSelect(t)}
                   aria-pressed={tone === t}
-                  className={`btn ${tone === t ? 'border-viridian bg-viridian-tint text-viridian' : ''}`}
+                  className={`btn ${
+                    tone === t
+                      ? 'border-[#0A0A0A] bg-[#0A0A0A] text-[#FDE351] dark:border-[#FDE351] dark:bg-[#FDE351] dark:text-[#0A0A0A]'
+                      : ''
+                  }`}
                 >
                   {t}
                 </button>
@@ -198,9 +218,14 @@ const AISettings: React.FC = () => {
             </ul>
           </section>
 
-          <aside className="notice notice-info block">
-            <p className="notice-title flex items-center gap-2"><Bot size={16} className="text-viridian" /> Changes apply right away</p>
-            <p className="notice-body mt-1.5 leading-relaxed">
+          <aside className="surface p-5">
+            <p className="flex items-center gap-2 text-[14.5px] font-semibold text-ink">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#0A0A0A] text-[#FDE351] dark:bg-[#FDE351] dark:text-[#0A0A0A]">
+                <Bot size={15} />
+              </span>
+              Changes apply right away
+            </p>
+            <p className="mt-2 text-[13.5px] leading-relaxed text-ink-soft">
               Saved instructions are used for every new message from the moment you save.
             </p>
           </aside>

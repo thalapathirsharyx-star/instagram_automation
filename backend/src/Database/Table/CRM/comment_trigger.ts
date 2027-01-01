@@ -3,6 +3,8 @@ import { BaseTable } from '../BaseTable';
 import { company } from '../Admin/company';
 
 @Entity()
+@Index('idx_comment_trigger_company_created', ['company_id', 'created_on'])
+@Index('idx_comment_trigger_company_active_created', ['company_id', 'is_active', 'created_on'])
 export class comment_trigger extends BaseTable {
   @Column({ type: 'uuid' })
   @Index()

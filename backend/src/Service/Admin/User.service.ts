@@ -1,12 +1,18 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Inject, Optional } from '@nestjs/common';
+import * as crypto from 'crypto';
+import { Redis } from 'ioredis';
 import { user } from '@Database/Table/Admin/user';
 import { user_role } from '@Database/Table/Admin/user_role';
 import { company } from '@Database/Table/Admin/company';
 import { knowledge_base } from '@Database/Table/CRM/knowledge_base';
 import { instagram_lead } from '@Database/Table/CRM/instagram_lead';
-import { RandomValue } from '@Helper/Common.helper';
 import { ChangePasswordModel, ResetPasswordModel, UserModel } from '@Model/Admin/User.model';
 import { Not } from 'typeorm';
+import {
+  buildPaginationMeta,
+  parsePaginationQuery,
+  type PaginationQueryInput,
+} from '@Helper/Pagination.helper';
 import { EmailService } from '../Email.service';
 import { EncryptionService } from '../Encryption.service';
 import { HashingService } from '../Hashing.service';
@@ -21,16 +27,63 @@ export class UserService {
     private _EncryptionService: EncryptionService,
     private _HashingService: HashingService,
     private _AuditLogService: AuditLogService,
-    private _SecurityAlertService: SecurityAlertService
+    private _SecurityAlertService: SecurityAlertService,
+    @Optional() @Inject('REDIS_CLIENT') private _RedisClient?: Redis
   ) {
   }
 
-  async GetAllExpectSuperAdmin() {
-    return await user.find({ where: { id: Not('0') }, relations: ['user_role'] });
+  private sanitizeUserRecord(u: user | null) {
+    if (!u) return u;
+    const {
+      password: _pw,
+      two_factor_secret: _tfs,
+      two_factor_recovery_codes: _tfrc,
+      reset_otp: _otp,
+      ...safe
+    } = u as any;
+    return safe;
+  }
+
+  async GetAllExpectSuperAdmin(query?: PaginationQueryInput) {
+    const parsed = parsePaginationQuery(query, {
+      defaultLimit: 10,
+      maxLimit: 100,
+      allowedSortFields: ['created_on', 'email', 'first_name'] as const,
+      defaultSortBy: 'created_on',
+      defaultSortOrder: 'DESC',
+    });
+
+    const qb = user.createQueryBuilder('u')
+      .leftJoinAndSelect('u.user_role', 'ur')
+      .addSelect('u.created_on')
+      .where('ur.code IS DISTINCT FROM :adminCode', { adminCode: 'SUPER_ADMIN' });
+
+    if (parsed.search) {
+      qb.andWhere(
+        '(u.email ILIKE :q OR COALESCE(u.first_name, \'\') ILIKE :q OR COALESCE(u.last_name, \'\') ILIKE :q)',
+        { q: `%${parsed.search}%` },
+      );
+    }
+
+    const sortCol = parsed.sortBy === 'email' ? 'u.email' : parsed.sortBy === 'first_name' ? 'u.first_name' : 'u.created_on';
+    qb.orderBy(sortCol, parsed.sortOrder);
+
+    if (parsed.isPaginated) {
+      qb.take(parsed.limit).skip(parsed.skip);
+      const [users, total] = await qb.getManyAndCount();
+      return {
+        Data: users.map((u) => this.sanitizeUserRecord(u)),
+        Pagination: buildPaginationMeta(parsed.page, parsed.limit, total),
+      };
+    }
+
+    const users = await qb.getMany();
+    return users.map((u) => this.sanitizeUserRecord(u));
   }
 
   async GetById(UserId: string) {
-    return user.findOne({ where: { id: UserId } });
+    const found = await user.findOne({ where: { id: UserId } });
+    return this.sanitizeUserRecord(found);
   }
 
   async Insert(UserData: UserModel, UserId: string) {
@@ -116,20 +169,87 @@ export class UserService {
     if (!UserData) {
       throw new Error("User not found");
     }
-    UserData.reset_otp = RandomValue(100000, 999999);
+    const otp = crypto.randomInt(100000, 1000000);
+    UserData.reset_otp = otp;
     await UserData.save();
-    let EncryptedUserId = this._EncryptionService.Encrypt(String(UserData.id));
+
+    if (this._RedisClient) {
+      try {
+        await this._RedisClient.set(`pwd_reset_otp:${UserData.id}`, String(otp), 'EX', 15 * 60);
+        await this._RedisClient.del(`pwd_reset_attempts:${UserData.id}`);
+      } catch (err: any) {
+        console.warn('[PWD RESET] Redis unavailable while saving OTP expiry:', err.message);
+      }
+    }
+
+    const EncryptedUserId = this._EncryptionService.Encrypt(String(UserData.id));
     return await this._EmailService.ForgotPassword(EmailId, UserData.reset_otp, EncryptedUserId);
   }
 
   async ResetPassword(ResetPasswordData: ResetPasswordModel) {
-    const UserData = await user.findOne({ where: { id: this._EncryptionService.Decrypt(ResetPasswordData.user_id) } });
+    const decryptedId = this._EncryptionService.Decrypt(ResetPasswordData.user_id);
+    const UserData = await user.findOne({ where: { id: decryptedId } });
     if (!UserData) {
       throw new Error("User not found");
     }
-    if (UserData.reset_otp != ResetPasswordData.reset_otp) {
+
+    const providedOtp = String(ResetPasswordData.reset_otp ?? '').trim();
+    if (!providedOtp || UserData.reset_otp == null) {
       throw new Error("Invalid Reset OTP");
     }
+
+    let expectedOtp = String(UserData.reset_otp);
+    if (this._RedisClient) {
+      try {
+        const attempts = Number(await this._RedisClient.get(`pwd_reset_attempts:${UserData.id}`)) || 0;
+        if (attempts >= 5) {
+          UserData.reset_otp = null;
+          await UserData.save();
+          await this._RedisClient.del(`pwd_reset_otp:${UserData.id}`);
+          throw new Error("Too many invalid reset attempts. Please request a new OTP.");
+        }
+
+        const redisOtp = await this._RedisClient.get(`pwd_reset_otp:${UserData.id}`);
+        if (!redisOtp) {
+          UserData.reset_otp = null;
+          await UserData.save();
+          throw new Error("Reset OTP has expired. Please request a new OTP.");
+        }
+        expectedOtp = redisOtp;
+      } catch (err: any) {
+        if (err.message?.includes('Too many') || err.message?.includes('expired')) {
+          throw err;
+        }
+        console.warn('[PWD RESET] Redis unavailable, falling back to DB OTP:', err.message);
+      }
+    }
+
+    const a = Buffer.from(providedOtp, 'utf8');
+    const b = Buffer.from(expectedOtp, 'utf8');
+    const matches = a.length === b.length && crypto.timingSafeEqual(a, b);
+    if (!matches) {
+      if (this._RedisClient) {
+        try {
+          const next = await this._RedisClient.incr(`pwd_reset_attempts:${UserData.id}`);
+          if (next === 1) {
+            await this._RedisClient.expire(`pwd_reset_attempts:${UserData.id}`, 15 * 60);
+          }
+        } catch {
+          // Ignore Redis errors on counter increment.
+        }
+      }
+      throw new Error("Invalid Reset OTP");
+    }
+
+    if (this._RedisClient) {
+      try {
+        await this._RedisClient.del(`pwd_reset_otp:${UserData.id}`);
+        await this._RedisClient.del(`pwd_reset_attempts:${UserData.id}`);
+      } catch {
+        // Ignore Redis cleanup failure.
+      }
+    }
+
     UserData.password = await this._HashingService.Hash(ResetPasswordData.password);
     UserData.reset_otp = null;
     UserData.updated_by_id = UserData.id;

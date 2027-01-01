@@ -1,4 +1,4 @@
-﻿import { Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { email_config } from '@Database/Table/Admin/email_config';
 import { EmailConfigModel } from '@Model/Admin/EmailConfig.model';
 import { EncryptionService } from '../Encryption.service';
@@ -20,13 +20,18 @@ export class EmailConfigService {
     }
     else {
       let EmailConfigData = await email_config.find();
-      if (EmailConfigData.length == 0) {
+      if (EmailConfigData.length === 0) {
+        const smtpUser = process.env.SMTP_USER;
+        const smtpPass = process.env.SMTP_PASS;
+        if (!smtpUser || !smtpPass) {
+          return null;
+        }
         const defaultMail = new email_config();
-        defaultMail.email_id = 'flazly@gmail.com';
-        defaultMail.password = this._EncryptionService.Encrypt('ainstrjtdtjjxcrp');
-        defaultMail.mailer_name = 'Flazly';
-        defaultMail.host = 'smtp.gmail.com';
-        defaultMail.created_by_id = "0";
+        defaultMail.email_id = smtpUser;
+        defaultMail.password = this._EncryptionService.Encrypt(smtpPass);
+        defaultMail.mailer_name = process.env.SMTP_NAME || 'Flazly';
+        defaultMail.host = process.env.SMTP_HOST || 'smtp.gmail.com';
+        defaultMail.created_by_id = '0';
         defaultMail.created_on = new Date();
         await defaultMail.save();
         EmailConfigData = [defaultMail];

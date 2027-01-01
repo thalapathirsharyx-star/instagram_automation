@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import * as crypto from 'crypto';
 import { error_log } from '@Database/Table/Admin/error_log';
 import { ErrorLogDeleteModel, ErrorLogLazyLoadModel } from '@Model/Admin/ErrorLog.model';
 import { DataSource, LessThanOrEqual } from 'typeorm';
@@ -30,11 +31,20 @@ export class ErrorLogService {
   }
 
   async DeleteByAsOfDate(ErrorLogDeleteData: ErrorLogDeleteModel) {
-    if (ErrorLogDeleteData.password == "Login@321!!") {
-      await error_log.delete({ created_on: LessThanOrEqual(ErrorLogDeleteData.as_of_date) });
+    const secret = process.env.ERROR_LOG_DELETE_SECRET;
+    if (!secret) {
+      throw new Error('Error log deletion secret is not configured');
     }
-    else {
-      throw new Error("Password incorrect");
+    const providedBuf = Buffer.from(String(ErrorLogDeleteData?.password ?? ''), 'utf8');
+    const secretBuf = Buffer.from(secret, 'utf8');
+    const matches =
+      providedBuf.length === secretBuf.length &&
+      crypto.timingSafeEqual(providedBuf, secretBuf);
+
+    if (matches) {
+      await error_log.delete({ created_on: LessThanOrEqual(ErrorLogDeleteData.as_of_date) });
+    } else {
+      throw new Error('Password incorrect');
     }
   }
 

@@ -1,19 +1,23 @@
-import { Body, Controller, Get, Patch, Put, Post, Req, Param, ForbiddenException, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Patch, Put, Post, Query, Req, Param, ForbiddenException, UseGuards } from '@nestjs/common';
 import { CompanyModel } from '@Model/Admin/Company.model';
 import { CurrentUser } from '@Helper/Common.helper';
 import { ApiTags } from '@nestjs/swagger';
-import { CompanyService } from '@Service/Admin/Company.service';
+import {
+  CompanyService,
+  AdminUpdateSubscriptionDto,
+  AdminCompanyListQuery,
+  AdminActivityQuery,
+  AdminSubscriptionDetailQuery,
+  CompanyInvoicesQuery,
+} from '@Service/Admin/Company.service';
 import { AuthService } from '@Service/Auth/Auth.service';
 import { ResponseEnum } from '@Helper/Enum/ResponseEnum';
 import { JWTAuthController } from '@Controller/JWTAuth.controller';
 import { AdminSubRoleGuard, SuperAdminRoles } from '@Service/Auth/AdminSubRoleGuard.service';
+import { TwoFactorEnforcedGuard } from '@Service/Auth/TwoFactorEnforcedGuard.service';
+import { ClientAdminGuard } from '@Service/Auth/ClientAdminGuard.service';
 import { JwtAuthGuard } from '@Service/Auth/JwtAuthGuard.service';
 import { ImpersonationBlockGuard } from '@Service/Auth/ImpersonationBlockGuard.service';
-import * as crypto from 'crypto';
-import { invoice } from '@Database/Table/Admin/invoice';
-import { payment_transaction } from '@Database/Table/Admin/payment_transaction';
-import { subscription } from '@Database/Table/Admin/subscription';
-const Razorpay = require('razorpay');
 
 @Controller({ path: "Company", version: '1' })
 @ApiTags("Company")
@@ -27,12 +31,16 @@ export class CompanyController extends JWTAuthController {
   }
 
   @Get('Get')
+  @UseGuards(JwtAuthGuard, TwoFactorEnforcedGuard, AdminSubRoleGuard)
+  @SuperAdminRoles('Owner')
   async Get() {
     const EmailData = await this._CompanyService.Get();
     return EmailData;
   }
 
   @Patch('Update')
+  @UseGuards(JwtAuthGuard, TwoFactorEnforcedGuard, AdminSubRoleGuard)
+  @SuperAdminRoles('Owner')
   async Update(@Body() CompanyData: CompanyModel, @CurrentUser() UserId: string) {
     if (CompanyData.id > "0") {
       await this._CompanyService.Update(CompanyData.id, CompanyData, UserId);
@@ -45,17 +53,33 @@ export class CompanyController extends JWTAuthController {
 
 
   @Get('Admin/All')
-  @UseGuards(JwtAuthGuard, AdminSubRoleGuard)
+  @UseGuards(JwtAuthGuard, TwoFactorEnforcedGuard, AdminSubRoleGuard)
   @SuperAdminRoles('Owner', 'Support')
-  async GetAllForAdmin(@Req() req: any) {
+  async GetAllForAdmin(@Req() req: any, @Query() query: AdminCompanyListQuery) {
     if (req.user.user_role_code !== 'SUPER_ADMIN') {
       throw new ForbiddenException('Only Super Admins can access this list');
     }
-    return await this._CompanyService.GetAllForAdmin();
+    return await this._CompanyService.GetAllForAdmin(query);
+  }
+
+  @Get('Admin/RevenueSummary')
+  @UseGuards(JwtAuthGuard, TwoFactorEnforcedGuard, AdminSubRoleGuard)
+  @SuperAdminRoles('Owner', 'Support')
+  async GetAdminRevenueSummary() {
+    const data = await this._CompanyService.getAdminRevenueSummary();
+    return { Type: ResponseEnum.Success, Data: data };
+  }
+
+  @Get('Admin/Activity')
+  @UseGuards(JwtAuthGuard, TwoFactorEnforcedGuard, AdminSubRoleGuard)
+  @SuperAdminRoles('Owner', 'Support')
+  async GetAdminActivityFeed(@Query() query: AdminActivityQuery) {
+    const result = await this._CompanyService.getAdminActivityFeed(query);
+    return { Type: ResponseEnum.Success, ...result };
   }
 
   @Patch('Admin/ToggleStatus/:id')
-  @UseGuards(JwtAuthGuard, AdminSubRoleGuard)
+  @UseGuards(JwtAuthGuard, TwoFactorEnforcedGuard, AdminSubRoleGuard)
   @SuperAdminRoles('Owner')
   async ToggleStatus(@Param('id') id: string, @CurrentUser() UserId: string, @Req() req: any) {
     if (req.user.user_role_code !== 'SUPER_ADMIN') {
@@ -65,54 +89,70 @@ export class CompanyController extends JWTAuthController {
     return this.SendResponse(ResponseEnum.Success, 'Client status updated');
   }
 
+  @Get('Admin/:companyId/Subscription')
+  @UseGuards(JwtAuthGuard, TwoFactorEnforcedGuard, AdminSubRoleGuard)
+  @SuperAdminRoles('Owner', 'Support')
+  async GetAdminCompanySubscription(
+    @Param('companyId') companyId: string,
+    @Query() query: AdminSubscriptionDetailQuery,
+  ) {
+    const data = await this._CompanyService.getAdminCompanySubscription(companyId, query);
+    return { Type: ResponseEnum.Success, Data: data };
+  }
+
+  @Patch('Admin/:companyId/Subscription')
+  @UseGuards(JwtAuthGuard, TwoFactorEnforcedGuard, AdminSubRoleGuard)
+  @SuperAdminRoles('Owner')
+  async UpdateAdminCompanySubscription(
+    @Param('companyId') companyId: string,
+    @Body() body: AdminUpdateSubscriptionDto,
+    @Req() req: any,
+  ) {
+    const data = await this._CompanyService.updateAdminCompanySubscription(
+      companyId,
+      { user_id: req.user?.user_id, email: req.user?.email },
+      body,
+    );
+    return { Type: ResponseEnum.Success, Message: 'Subscription updated successfully', Data: data };
+  }
+
+  @Get('SubscriptionSummary')
+  @UseGuards(JwtAuthGuard)
+  async GetSubscriptionSummary(@Req() req: any) {
+    const companyId = req.user?.company_id;
+    if (!companyId) {
+      return this.SendResponse(ResponseEnum.Error, 'No company associated with this account.');
+    }
+    const data = await this._CompanyService.getSubscriptionSummary(companyId);
+    return { Type: ResponseEnum.Success, Data: data };
+  }
+
   @Put('UpdatePlan')
-  @UseGuards(ImpersonationBlockGuard)
+  @UseGuards(JwtAuthGuard, ClientAdminGuard, ImpersonationBlockGuard)
   async UpdatePlan(@Body() body: { plan: string }, @Req() req: any) {
     const user = req.user;
     if (!user?.company_id) {
       return this.SendResponse(ResponseEnum.Error, "No company associated with this account.");
     }
-    await this._CompanyService.UpdatePlan(user.company_id, body.plan, user.user_id);
-    return this.SendResponse(ResponseEnum.Success, `Subscription updated to ${body.plan}`);
+    if (body?.plan !== 'Free') {
+      throw new ForbiddenException('Paid plan upgrades require verified checkout payment.');
+    }
+    await this._CompanyService.UpdatePlan(user.company_id, 'Free', user.user_id, user.email);
+    return this.SendResponse(ResponseEnum.Success, 'Subscription updated to Free');
   }
 
   @Post('CreateRazorpayOrder')
-  @UseGuards(ImpersonationBlockGuard)
+  @UseGuards(JwtAuthGuard, ClientAdminGuard, ImpersonationBlockGuard)
   async CreateRazorpayOrder(@Body() body: { plan: string }, @Req() req: any) {
     if (!req.user?.company_id) {
       return this.SendResponse(ResponseEnum.Error, "No company associated with this account.");
     }
-
-    if (!process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET) {
-      return this.SendResponse(ResponseEnum.Error, 'Razorpay keys are not configured on the server.');
-    }
-
-    let amount = 0;
-    if (body.plan === 'Pro') amount = 249900; // paise
-    else if (body.plan === 'Business') amount = 599900;
-    else return this.SendResponse(ResponseEnum.Error, 'Invalid plan selected.');
-
-    try {
-      const rzp = new Razorpay({
-        key_id: process.env.RAZORPAY_KEY_ID,
-        key_secret: process.env.RAZORPAY_KEY_SECRET,
-      });
-
-      const order = await rzp.orders.create({
-        amount: amount,
-        currency: 'INR',
-        receipt: `rcpt_${String(req.user?.company_id || 'unkn').substring(0,8)}_${Date.now()}`
-      });
-
-      return { Type: ResponseEnum.Success, Data: order };
-    } catch (err: any) {
-      console.error('Razorpay Error:', err);
-      return this.SendResponse(ResponseEnum.Error, `Failed to create Razorpay order: ${err?.error?.description || err.message || 'Unknown error'}`);
-    }
+    const order = await this._CompanyService.createRazorpayOrder(req.user.company_id, body?.plan);
+    return { Type: ResponseEnum.Success, Data: order };
   }
 
   @Post('VerifyRazorpayPayment')
-  @UseGuards(ImpersonationBlockGuard)
+  @UseGuards(JwtAuthGuard, ClientAdminGuard, ImpersonationBlockGuard)
   async VerifyRazorpayPayment(@Body() body: {
     razorpay_order_id: string,
     razorpay_payment_id: string,
@@ -122,83 +162,12 @@ export class CompanyController extends JWTAuthController {
     const user = req.user;
     if (!user?.company_id) return this.SendResponse(ResponseEnum.Error, "No company associated.");
 
-    const hmac = crypto.createHmac('sha256', process.env.RAZORPAY_KEY_SECRET!);
-    hmac.update(body.razorpay_order_id + "|" + body.razorpay_payment_id);
-    const expectedSignature = hmac.digest('hex');
-
-    if (expectedSignature === body.razorpay_signature) {
-      await this._CompanyService.UpdatePlan(user.company_id, body.plan, user.user_id);
-      
-      // Determine amount for logging based on plan
-      let amount = 0;
-      if (body.plan === 'Pro') amount = 2499;
-      else if (body.plan === 'Business') amount = 5999;
-
-      try {
-        // Create Invoice
-        const invNumber = `INV-${Date.now()}-${user.company_id.substring(0, 4).toUpperCase()}`;
-        const newInvoice = new invoice();
-        newInvoice.company_id = user.company_id;
-        newInvoice.invoice_number = invNumber;
-        newInvoice.amount_due = amount;
-        newInvoice.amount_paid = amount;
-        newInvoice.currency = 'INR';
-        newInvoice.invoice_status = 'paid';
-        newInvoice.due_date = new Date();
-        newInvoice.created_by_id = user.user_id;
-        newInvoice.created_on = new Date();
-        const invResult = await invoice.insert(newInvoice);
-        newInvoice.id = invResult.identifiers[0].id;
-
-        // Create Transaction
-        const newTx = new payment_transaction();
-        newTx.company_id = user.company_id;
-        newTx.invoice_id = newInvoice.id;
-        newTx.amount = amount;
-        newTx.currency = 'INR';
-        newTx.payment_status = 'succeeded';
-        newTx.payment_method = 'razorpay';
-        newTx.provider_transaction_id = body.razorpay_payment_id;
-        newTx.provider_response = { order_id: body.razorpay_order_id, payment_id: body.razorpay_payment_id };
-        newTx.created_by_id = user.user_id;
-        newTx.created_on = new Date();
-        await payment_transaction.insert(newTx);
-
-        // Create or Update Subscription
-        let sub = await subscription.findOne({ where: { company_id: user.company_id } });
-        if (!sub) {
-          sub = new subscription();
-          sub.company_id = user.company_id;
-          sub.created_by_id = user.user_id;
-          sub.created_on = new Date();
-        }
-        sub.plan_id = body.plan;
-        sub.subscription_status = 'active';
-        sub.current_period_start = new Date();
-        
-        const periodEnd = new Date();
-        periodEnd.setDate(periodEnd.getDate() + 30);
-        sub.current_period_end = periodEnd;
-        sub.payment_provider_subscription_id = body.razorpay_order_id;
-        sub.updated_by_id = user.user_id;
-        sub.updated_on = new Date();
-        
-        if (sub.id) {
-          await subscription.update(sub.id, sub);
-        } else {
-          await subscription.insert(sub);
-        }
-      } catch (err) {
-        console.error("Failed to log billing tables:", err);
-      }
-
-      return this.SendResponse(ResponseEnum.Success, `Subscription upgraded to ${body.plan} successfully!`);
-    } else {
-      return this.SendResponse(ResponseEnum.Error, "Payment verification failed. Invalid signature.");
-    }
+    const result = await this._CompanyService.verifyAndApplyRazorpayPayment(user.company_id, user.user_id, body);
+    return this.SendResponse(ResponseEnum.Success, result.message);
   }
 
   @Put('AutomationSettings')
+  @UseGuards(JwtAuthGuard, ImpersonationBlockGuard)
   async UpdateAutomationSettings(@Body() body: any, @Req() req: any) {
     const user = req.user;
     if (!user?.company_id) return this.SendResponse(ResponseEnum.Error, "No company associated.");
@@ -208,7 +177,7 @@ export class CompanyController extends JWTAuthController {
   }
 
   @Post('Admin/Impersonate/:companyId')
-  @UseGuards(JwtAuthGuard, AdminSubRoleGuard)
+  @UseGuards(JwtAuthGuard, TwoFactorEnforcedGuard, AdminSubRoleGuard)
   @SuperAdminRoles('Owner', 'Support')
   async Impersonate(@Param('companyId') companyId: string, @CurrentUser() UserId: string) {
     const result = await this._AuthService.Impersonate(UserId, companyId);
@@ -216,18 +185,18 @@ export class CompanyController extends JWTAuthController {
   }
 
   @Get('Invoices')
-  @UseGuards(ImpersonationBlockGuard)
-  async GetInvoices(@Req() req: any) {
+  @UseGuards(JwtAuthGuard, ClientAdminGuard, ImpersonationBlockGuard)
+  async GetInvoices(@Req() req: any, @Query() query: CompanyInvoicesQuery) {
     const user = req.user;
     if (!user?.company_id) return this.SendResponse(ResponseEnum.Error, "No company associated.");
 
     try {
-      const invoices = await invoice.createQueryBuilder('i')
-        .where('i.company_id = :companyId', { companyId: user.company_id })
-        .orderBy('i.created_on', 'DESC')
-        .addSelect('i.created_on')
-        .getMany();
-      return { Type: ResponseEnum.Success, Data: invoices };
+      const result = await this._CompanyService.getCompanyInvoices(user.company_id, query);
+      return {
+        Type: ResponseEnum.Success,
+        Data: result.items,
+        ...(result.pagination ? { Pagination: result.pagination } : {}),
+      };
     } catch (err) {
       console.error(err);
       return this.SendResponse(ResponseEnum.Error, "Failed to fetch invoices");

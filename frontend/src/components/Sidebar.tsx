@@ -1,124 +1,149 @@
-import React, { useState } from 'react';
-import { NavLink } from 'react-router-dom';
-import { LayoutDashboard, Users, MessageSquare, MessageCircle, Settings, Book, Zap, Sparkles, ChevronLeft, ChevronRight, CreditCard, Activity, DollarSign, Key, Lock, IndianRupee, ClipboardList, Shield } from 'lucide-react';
+import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
+import { Link, NavLink } from 'react-router-dom';
+import { Lock, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { getNavGroups } from '../lib/dashboardNav';
+import { planHasFullAi } from '../lib/planLimits';
 import SidebarStatusCard from './SidebarStatusCard';
+import SidebarTooltip from './SidebarTooltip';
+
+interface SidebarProps {
+  isCollapsed: boolean;
+  mobileOpen: boolean;
+  onCloseMobile: () => void;
+}
 
 const navItemClass = ({ isActive }: { isActive: boolean }) => `nav-item ${isActive ? 'active' : ''}`;
 
-/** A plan-gated entry keeps its lock in the row rather than inside the label text. */
+/** A plan-gated entry keeps its lock icon inline inside the row rather than inside the label string. */
 const LockedHint: React.FC<{ locked: boolean }> = ({ locked }) =>
-  locked ? <Lock size={13} className="ml-auto text-ink-faint shrink-0" aria-label="Requires a Pro plan" /> : null;
+  locked ? <Lock size={12.5} className="nav-lock-icon" aria-label="Requires a Pro plan" /> : null;
 
-const Sidebar: React.FC = () => {
+const Sidebar: React.FC<SidebarProps> = ({ isCollapsed, mobileOpen, onCloseMobile }) => {
   const { user } = useAuth();
-  const [isCollapsed, setIsCollapsed] = useState(false);
 
-  const hasProPlan = ['Pro', 'Business', 'Advanced'].includes(user?.company?.plan);
+  const hasProPlan = planHasFullAi(user?.company?.plan);
   const isSuperAdmin = user?.roleCode === 'SUPER_ADMIN';
+  const navGroups = getNavGroups(user?.roleCode);
+  const homePath = isSuperAdmin ? '/admin/dashboard' : '/dashboard';
 
-  return (
-    <aside className={`sidebar ${isCollapsed ? 'collapsed' : ''}`}>
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onCloseMobile();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileOpen, onCloseMobile]);
+
+  const renderSidebarBody = (collapsedMode: boolean, onNavigate?: () => void) => (
+    <>
       <div className="logo-container">
-        <div className="logo gap-2">
-          <img src="/Dark theme.png" alt="" className="hidden dark:block w-7 h-7 object-contain" />
-          <img src="/Light Theme.png" alt="" className="block dark:hidden w-7 h-7 object-contain" />
-          <span className="logo-text">Flazly</span>
-        </div>
-        <button
-          onClick={() => setIsCollapsed(!isCollapsed)}
-          className="toggle-btn-inline"
-          aria-label={isCollapsed ? 'Expand navigation' : 'Collapse navigation'}
-          aria-expanded={!isCollapsed}
-        >
-          {isCollapsed ? <ChevronRight size={14} /> : <ChevronLeft size={14} />}
-        </button>
+        <SidebarTooltip label="Flazly" badge={isSuperAdmin ? 'Admin' : undefined} disabled={!collapsedMode}>
+          <Link
+            to={homePath}
+            onClick={onNavigate}
+            className="logo"
+            aria-label={isSuperAdmin ? 'Flazly Admin Dashboard' : 'Flazly Dashboard'}
+          >
+            <span className="logo-mark-wrap" aria-hidden="true">
+              <img src="/Dark theme.png" alt="" className="w-[19px] h-[19px] object-contain" />
+            </span>
+            <span className="logo-text">
+              Flaz<span className="logo-text-accent">ly</span>
+            </span>
+          </Link>
+        </SidebarTooltip>
+
+        {!collapsedMode && isSuperAdmin && (
+          <span className="sidebar-role-badge">Admin</span>
+        )}
+
+        {onNavigate && (
+          <button
+            type="button"
+            onClick={onNavigate}
+            className="sidebar-close-btn"
+            aria-label="Close navigation menu"
+          >
+            <X size={16} />
+          </button>
+        )}
       </div>
 
-      <nav className="nav-links premium-scroll" aria-label="Main">
-        {isSuperAdmin ? (
-          <>
-            <div className="nav-group-label">Overview</div>
-            <NavLink to="/admin/dashboard" className={navItemClass} title="Dashboard">
-              <LayoutDashboard /> <span>Dashboard</span>
-            </NavLink>
-            <NavLink to="/admin/revenue" className={navItemClass} title="Revenue">
-              <IndianRupee /> <span>Revenue</span>
-            </NavLink>
-            <NavLink to="/admin/activity" className={navItemClass} title="Activity log">
-              <ClipboardList /> <span>Activity log</span>
-            </NavLink>
-
-            <div className="nav-group-label">Management</div>
-            <NavLink to="/admin/clients" className={navItemClass} title="Clients">
-              <Users /> <span>Clients</span>
-            </NavLink>
-            <NavLink to="/admin/usage" className={navItemClass} title="API usage">
-              <Activity /> <span>API usage</span>
-            </NavLink>
-            <NavLink to="/admin/pricing" className={navItemClass} title="Plan pricing">
-              <DollarSign /> <span>Plan pricing</span>
-            </NavLink>
-            <NavLink to="/admin/llm-keys" className={navItemClass} title="LLM API keys">
-              <Key /> <span>LLM API keys</span>
-            </NavLink>
-            <NavLink to="/settings" className={navItemClass} title="Settings">
-              <Settings /> <span>Settings</span>
-            </NavLink>
-          </>
-        ) : (
-          <>
-            <div className="nav-group-label">Conversations</div>
-            <NavLink to="/dashboard" className={navItemClass} title="Dashboard">
-              <LayoutDashboard /> <span>Dashboard</span>
-            </NavLink>
-            <NavLink to="/inbox" className={navItemClass} title="Inbox">
-              <MessageSquare /> <span>Inbox</span>
-            </NavLink>
-            <NavLink to="/comments-manager" className={navItemClass} title="Comments">
-              <MessageCircle /> <span>Comments</span>
-            </NavLink>
-            <NavLink to="/leads" className={navItemClass} title="Leads">
-              <Users /> <span>Leads</span>
-            </NavLink>
-
-            <div className="nav-group-label">Automation</div>
-            <NavLink to="/knowledge" className={navItemClass} title="Brain base">
-              <Book /> <span>Brain base</span>
-            </NavLink>
-            <NavLink to="/automation" className={navItemClass} title="Automation">
-              <Zap /> <span>Automation</span>
-            </NavLink>
-            {user?.roleCode === 'CLIENT_ADMIN' && (
-              <NavLink to="/ai-settings" className={navItemClass} title="AI persona">
-                <Sparkles /> <span>AI persona</span>
-                <LockedHint locked={!hasProPlan} />
-              </NavLink>
+      <nav className="nav-links premium-scroll" aria-label="Main navigation">
+        {navGroups.map((group, groupIndex) => (
+          <div
+            key={group.id}
+            className={`nav-group ${groupIndex > 0 ? 'has-divider' : ''}`}
+          >
+            <div className="nav-group-label">{group.label}</div>
+            {collapsedMode && groupIndex > 0 && (
+              <div className="nav-group-rail-divider" aria-hidden="true" />
             )}
-
-            <div className="nav-group-label">Account</div>
-            <NavLink to="/meta-integration" className={navItemClass} title="Instagram connection">
-              <Shield /> <span>Instagram connection</span>
-            </NavLink>
-            {user?.roleCode === 'CLIENT_ADMIN' && (
-              <>
-                <NavLink to="/team" className={navItemClass} title="Team">
-                  <Users /> <span>Team</span>
-                </NavLink>
-                <NavLink to="/billing" className={navItemClass} title="Billing">
-                  <CreditCard /> <span>Billing</span>
-                </NavLink>
-              </>
-            )}
-            <NavLink to="/settings" className={navItemClass} title="Settings">
-              <Settings /> <span>Settings</span>
-            </NavLink>
-          </>
-        )}
+            <div className="nav-group-items">
+              {group.items.map((item) => {
+                const Icon = item.icon;
+                const locked = Boolean(item.proGated && !hasProPlan);
+                return (
+                  <SidebarTooltip
+                    key={item.to}
+                    label={item.label}
+                    badge={locked ? 'Pro' : undefined}
+                    disabled={!collapsedMode}
+                  >
+                    <NavLink
+                      to={item.to}
+                      onClick={onNavigate}
+                      className={navItemClass}
+                    >
+                      <span className="nav-active-pip" aria-hidden="true" />
+                      <Icon size={17} strokeWidth={1.85} className="nav-item-icon" aria-hidden="true" />
+                      <span className="nav-item-label">{item.label}</span>
+                      <LockedHint locked={locked} />
+                    </NavLink>
+                  </SidebarTooltip>
+                );
+              })}
+            </div>
+          </div>
+        ))}
       </nav>
 
-      {!isSuperAdmin && !isCollapsed && <SidebarStatusCard />}
-    </aside>
+      {!isSuperAdmin && (
+        <SidebarStatusCard collapsed={collapsedMode} onNavigate={onNavigate} />
+      )}
+    </>
+  );
+
+  return (
+    <>
+      {/* Desktop & Laptop persistent floating sidebar */}
+      <aside
+        className={`sidebar ${isCollapsed ? 'collapsed' : ''}`}
+        aria-label="Primary sidebar"
+      >
+        {renderSidebarBody(isCollapsed)}
+      </aside>
+
+      {/* Mobile & Tablet slide-over drawer (< 861px) */}
+      {mobileOpen &&
+        createPortal(
+          <div className="crm-drawer-backdrop" role="presentation" onClick={onCloseMobile}>
+            <aside
+              className="sidebar sidebar-drawer"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Workspace navigation"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {renderSidebarBody(false, onCloseMobile)}
+            </aside>
+          </div>,
+          document.body
+        )}
+    </>
   );
 };
 

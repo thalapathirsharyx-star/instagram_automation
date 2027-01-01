@@ -7,6 +7,8 @@ import { currency } from "./currency";
 import { user } from "./user";
 
 @Entity()
+@Index('idx_company_created_on', ['created_on'])
+@Index('idx_company_plan', ['plan'])
 export class company extends BaseTable {
 
   @AuditLogIdentity()
@@ -82,6 +84,7 @@ export class company extends BaseTable {
   meta_user_id: string;
 
   @Column({ nullable: true })
+  @Index('idx_company_instagram_business_id')
   instagram_business_id: string;
 
   @Column({ nullable: true })

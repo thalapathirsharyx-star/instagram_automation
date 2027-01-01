@@ -2,6 +2,7 @@ import { Controller, Get, UseGuards } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '@Service/Auth/JwtAuthGuard.service';
 import { AdminSubRoleGuard, SuperAdminRoles } from '@Service/Auth/AdminSubRoleGuard.service';
+import { TwoFactorEnforcedGuard } from '@Service/Auth/TwoFactorEnforcedGuard.service';
 import { instagram_lead } from '@Database/Table/CRM/instagram_lead';
 import { instagram_message } from '@Database/Table/CRM/instagram_message';
 import { company } from '@Database/Table/Admin/company';
@@ -11,7 +12,7 @@ import { user } from '@Database/Table/Admin/user';
 @ApiTags("Admin")
 export class AdminStatsController {
 
-  @UseGuards(JwtAuthGuard, AdminSubRoleGuard)
+  @UseGuards(JwtAuthGuard, TwoFactorEnforcedGuard, AdminSubRoleGuard)
   @SuperAdminRoles('Owner')
   @Get()
   async GetGlobalStats() {

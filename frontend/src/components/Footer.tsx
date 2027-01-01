@@ -31,8 +31,8 @@ const Footer: React.FC = () => {
                 alt="Flazly Logo"
                 className="w-9 h-9 object-contain transition-transform duration-300 group-hover:scale-105"
               />
-              <span className="lp-wordmark text-xl text-white">
-                Flaz<span className="text-[#FDE351]">ly</span>
+              <span className="lp-wordmark text-xl">
+                Flaz<span className="lp-wordmark-accent">ly</span>
               </span>
             </Link>
             <p className="text-sm leading-relaxed max-w-sm mb-5 text-white/70">

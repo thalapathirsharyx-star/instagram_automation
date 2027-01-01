@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   listBroadcasts,
   createBroadcast,
@@ -7,8 +7,15 @@ import {
   getAudienceCount,
 } from '../api/broadcast.api';
 import { useAuth } from '../context/AuthContext';
+import { isRequestCanceled } from '../lib/axios';
+import { planHasBroadcasts } from '../lib/planLimits';
 import UpgradeOverlay from '../components/UpgradeOverlay';
 import { ConfirmModal } from '../components/ConfirmModal';
+import { Pagination } from '../components/Pagination';
+import { RetryNotice } from '../components/RetryNotice';
+import { ListRowsSkeleton } from '../components/Skeleton';
+import { useDebouncedValue } from '../hooks/useDebouncedValue';
+import type { PaginationMeta } from '../models/crm.models';
 import {
   Radio,
   Plus,
@@ -23,6 +30,7 @@ import {
   Sparkles,
   Eye,
   Filter,
+  Search,
 } from 'lucide-react';
 
 interface BroadcastItem {
@@ -51,9 +59,28 @@ const LEAD_STATUSES = ['New', 'Hot', 'Buyer', 'Lost', 'Handoff'];
 const Broadcasts: React.FC = () => {
   const { user } = useAuth();
   const currentPlan = user?.company?.plan || 'Free';
-  const hasProPlan = ['Pro', 'Business', 'Advanced'].includes(currentPlan);
+  const hasProPlan = planHasBroadcasts(currentPlan);
   const [broadcasts, setBroadcasts] = useState<BroadcastItem[]>([]);
+  const [pagination, setPagination] = useState<PaginationMeta>({
+    page: 1,
+    limit: 10,
+    total: 0,
+    totalPages: 1,
+    hasNextPage: false,
+    hasPrevPage: false,
+  });
+  const [summary, setSummary] = useState<{ totalCampaigns: number; totalDelivered: number }>({
+    totalCampaigns: 0,
+    totalDelivered: 0,
+  });
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [searchTerm, setSearchTerm] = useState('');
+  const debouncedSearch = useDebouncedValue(searchTerm, 300);
+  const [statusFilter, setStatusFilter] = useState<'all' | 'draft' | 'scheduled' | 'completed' | 'failed'>('all');
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
+
   const [showCreate, setShowCreate] = useState(false);
   const [isSending, setIsSending] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
@@ -98,22 +125,48 @@ const Broadcasts: React.FC = () => {
     },
   });
 
-  useEffect(() => {
-    fetchBroadcasts();
-  }, []);
+  const fetchBroadcasts = useCallback(
+    async (signal?: AbortSignal) => {
+      try {
+        setIsLoading(true);
+        setLoadError(null);
+        const res = await listBroadcasts(
+          {
+            page,
+            limit,
+            search: debouncedSearch,
+            status: statusFilter,
+          },
+          signal,
+        );
+        const list = Array.isArray(res?.Data) ? res.Data : Array.isArray(res) ? res : [];
+        setBroadcasts(list);
+        if (res?.Pagination) setPagination(res.Pagination);
+        if (res?.Summary) {
+          setSummary({
+            totalCampaigns: res.Summary.totalCampaigns ?? list.length,
+            totalDelivered: res.Summary.totalDelivered ?? 0,
+          });
+        }
+      } catch (err) {
+        if (!isRequestCanceled(err)) {
+          console.error('Failed to fetch broadcasts', err);
+          setLoadError('Unable to load broadcast campaigns. Check your connection and retry.');
+        }
+      } finally {
+        if (!signal?.aborted) {
+          setIsLoading(false);
+        }
+      }
+    },
+    [page, limit, debouncedSearch, statusFilter],
+  );
 
-  const fetchBroadcasts = async () => {
-    try {
-      setIsLoading(true);
-      const res = await listBroadcasts();
-      if (res?.Data) setBroadcasts(res.Data);
-      else if (Array.isArray(res)) setBroadcasts(res);
-    } catch (err) {
-      console.error('Failed to fetch broadcasts', err);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetchBroadcasts(controller.signal);
+    return () => controller.abort();
+  }, [fetchBroadcasts]);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -371,107 +424,190 @@ const Broadcasts: React.FC = () => {
           </form>
         )}
 
-        {isLoading ? (
-          <div className="surface empty">
-            <Loader2 size={22} className="animate-spin text-ink-faint" />
-            <p className="empty-body">Loading broadcasts…</p>
-          </div>
-        ) : broadcasts.length === 0 ? (
-          !showCreate && (
-            <div className="surface empty">
-              <span className="empty-mark"><Radio /></span>
-              <p className="empty-title">No broadcasts yet</p>
-              <p className="empty-body">
-                Send one message to many leads at once, filtered by lead status.
-              </p>
-              <button onClick={() => setShowCreate(true)} className="btn btn-primary">
-                <Plus size={16} /> New broadcast
-              </button>
-            </div>
-          )
-        ) : (
-          <div className="space-y-4">
-            {broadcasts.map((bc) => {
-              const cfg = getStatusConfig(bc.broadcast_status);
-              const progress = bc.total_recipients > 0
-                ? Math.round(((bc.sent_count + bc.failed_count) / bc.total_recipients) * 100)
-                : 0;
-
-              return (
-                <article key={bc.id} className="surface p-5">
-                  <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
-                    <div className="min-w-0 flex-grow space-y-2">
-                      <div className="flex flex-wrap items-center gap-2.5">
-                        <h3 className="text-[16px] font-semibold text-ink">{bc.name}</h3>
-                        <span className={cfg.color}>{cfg.icon} {cfg.label}</span>
-                      </div>
-                      <p className="line-clamp-2 text-[14px] text-ink-soft">{bc.message}</p>
-
-                      {bc.filters?.lead_status?.length > 0 && (
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="text-[13px] text-ink-faint">Audience</span>
-                          {bc.filters.lead_status.map((s: string) => (
-                            <span key={s} className="chip chip-accent">{s}</span>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="flex shrink-0 flex-wrap items-center gap-5">
-                      {(bc.broadcast_status === 'completed' || bc.broadcast_status === 'sending') && (
-                        <dl className="flex items-center gap-5 tabular-nums lg:border-r lg:border-hairline lg:pr-5">
-                          <div className="text-center">
-                            <dt className="text-[13px] text-ink-soft">Sent</dt>
-                            <dd className="text-[17px] font-semibold text-ink">{bc.sent_count}</dd>
-                          </div>
-                          <div className="text-center">
-                            <dt className="text-[13px] text-ink-soft">Failed</dt>
-                            <dd className={`text-[17px] font-semibold ${bc.failed_count ? 'text-signal-stop' : 'text-ink'}`}>{bc.failed_count}</dd>
-                          </div>
-                          <div className="text-center">
-                            <dt className="text-[13px] text-ink-soft">Total</dt>
-                            <dd className="text-[17px] font-semibold text-ink">{bc.total_recipients}</dd>
-                          </div>
-                        </dl>
-                      )}
-
-                      {bc.broadcast_status === 'sending' && (
-                        <div className="w-28" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100} aria-label="Sending progress">
-                          <div className="meter"><span style={{ width: `${progress}%` }} /></div>
-                          <div className="mt-1 text-center text-[13px] tabular-nums text-ink-soft">{progress}%</div>
-                        </div>
-                      )}
-
-                      <div className="flex items-center gap-1.5">
-                        {(bc.broadcast_status === 'draft' || bc.broadcast_status === 'scheduled') && (
-                          <button
-                            onClick={() => handleSend(bc.id)}
-                            disabled={isSending === bc.id}
-                            aria-busy={isSending === bc.id || undefined}
-                            className="btn btn-primary btn-sm"
-                          >
-                            {isSending === bc.id ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
-                            Send now
-                          </button>
-                        )}
-                        {bc.broadcast_status !== 'sending' && (
-                          <button
-                            onClick={() => handleDelete(bc.id)}
-                            className="btn btn-ghost btn-icon btn-sm is-danger"
-                            aria-label={`Delete ${bc.name}`}
-                            title="Delete"
-                          >
-                            <Trash2 size={16} />
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
+        {loadError && (
+          <RetryNotice
+            title="Could not load broadcasts"
+            message={loadError}
+            isRetrying={isLoading}
+            onRetry={() => void fetchBroadcasts()}
+          />
         )}
+
+        <section className="surface overflow-hidden">
+          <div className="surface-head flex-wrap gap-3">
+            <h2>
+              <span className="icon-tile is-sm is-neutral"><Radio size={16} /></span>
+              Campaigns
+              {!isLoading && <span className="chip tabular-nums">{pagination.total}</span>}
+            </h2>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="field-icon w-full sm:w-56">
+                <Search size={14} />
+                <input
+                  type="search"
+                  placeholder="Search campaigns…"
+                  aria-label="Search broadcasts"
+                  value={searchTerm}
+                  onChange={(e) => {
+                    setSearchTerm(e.target.value);
+                    setPage(1);
+                  }}
+                  className="field py-1.5 text-[13px]"
+                />
+              </div>
+
+              <select
+                aria-label="Filter campaigns by status"
+                value={statusFilter}
+                onChange={(e) => {
+                  setStatusFilter(e.target.value as 'all' | 'draft' | 'scheduled' | 'completed' | 'failed');
+                  setPage(1);
+                }}
+                className="field w-auto min-w-[125px] py-1.5 text-[13px]"
+              >
+                <option value="all">All statuses</option>
+                <option value="draft">Draft</option>
+                <option value="scheduled">Scheduled</option>
+                <option value="completed">Completed</option>
+                <option value="failed">Failed</option>
+              </select>
+            </div>
+          </div>
+
+          {isLoading ? (
+            <ListRowsSkeleton rows={Math.min(limit, 5)} />
+          ) : broadcasts.length === 0 ? (
+            !showCreate && (
+              <div className="empty py-12">
+                <span className="empty-mark"><Radio /></span>
+                <p className="empty-title">
+                  {debouncedSearch || statusFilter !== 'all' ? 'No matching campaigns' : 'No broadcasts yet'}
+                </p>
+                <p className="empty-body">
+                  {debouncedSearch || statusFilter !== 'all'
+                    ? 'Clear your search or select another status filter.'
+                    : 'Send one message to many leads at once, filtered by lead status.'}
+                </p>
+                {debouncedSearch || statusFilter !== 'all' ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchTerm('');
+                      setStatusFilter('all');
+                      setPage(1);
+                    }}
+                    className="btn btn-sm"
+                  >
+                    Clear filters
+                  </button>
+                ) : (
+                  <button onClick={() => setShowCreate(true)} className="btn btn-primary">
+                    <Plus size={16} /> New broadcast
+                  </button>
+                )}
+              </div>
+            )
+          ) : (
+            <div className="divide-y divide-hairline">
+              {broadcasts.map((bc, idx) => {
+                const cfg = getStatusConfig(bc.broadcast_status);
+                const sNo = (pagination.page - 1) * pagination.limit + idx + 1;
+                const progress = bc.total_recipients > 0
+                  ? Math.round(((bc.sent_count + bc.failed_count) / bc.total_recipients) * 100)
+                  : 0;
+
+                return (
+                  <article key={bc.id} className="p-5 transition-colors hover:bg-porcelain/45">
+                    <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
+                      <div className="min-w-0 flex-grow space-y-2">
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          <span className="text-[12px] font-semibold tabular-nums text-ink-faint">#{sNo}</span>
+                          <h3 className="text-[16px] font-semibold text-ink">{bc.name}</h3>
+                          <span className={cfg.color}>{cfg.icon} {cfg.label}</span>
+                        </div>
+                        <p className="line-clamp-2 text-[14px] text-ink-soft">{bc.message}</p>
+
+                        {bc.filters?.lead_status?.length > 0 && (
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-[13px] text-ink-faint">Audience</span>
+                            {bc.filters.lead_status.map((s: string) => (
+                              <span key={s} className="chip chip-accent">{s}</span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex shrink-0 flex-wrap items-center gap-5">
+                        {(bc.broadcast_status === 'completed' || bc.broadcast_status === 'sending') && (
+                          <dl className="flex items-center gap-5 tabular-nums lg:border-r lg:border-hairline lg:pr-5">
+                            <div className="text-center">
+                              <dt className="text-[13px] text-ink-soft">Sent</dt>
+                              <dd className="text-[17px] font-semibold text-ink">{bc.sent_count}</dd>
+                            </div>
+                            <div className="text-center">
+                              <dt className="text-[13px] text-ink-soft">Failed</dt>
+                              <dd className={`text-[17px] font-semibold ${bc.failed_count ? 'text-signal-stop' : 'text-ink'}`}>{bc.failed_count}</dd>
+                            </div>
+                            <div className="text-center">
+                              <dt className="text-[13px] text-ink-soft">Total</dt>
+                              <dd className="text-[17px] font-semibold text-ink">{bc.total_recipients}</dd>
+                            </div>
+                          </dl>
+                        )}
+
+                        {bc.broadcast_status === 'sending' && (
+                          <div className="w-28" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100} aria-label="Sending progress">
+                            <div className="meter"><span style={{ width: `${progress}%` }} /></div>
+                            <div className="mt-1 text-center text-[13px] tabular-nums text-ink-soft">{progress}%</div>
+                          </div>
+                        )}
+
+                        <div className="flex items-center gap-1.5">
+                          {(bc.broadcast_status === 'draft' || bc.broadcast_status === 'scheduled') && (
+                            <button
+                              onClick={() => handleSend(bc.id)}
+                              disabled={isSending === bc.id}
+                              aria-busy={isSending === bc.id || undefined}
+                              className="btn btn-primary btn-sm"
+                            >
+                              {isSending === bc.id ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
+                              Send now
+                            </button>
+                          )}
+                          {bc.broadcast_status !== 'sending' && (
+                            <button
+                              onClick={() => handleDelete(bc.id)}
+                              className="btn btn-ghost btn-icon btn-sm is-danger"
+                              aria-label={`Delete ${bc.name}`}
+                              title="Delete"
+                            >
+                              <Trash2 size={16} />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+
+          <Pagination
+            page={pagination.page}
+            limit={pagination.limit}
+            total={pagination.total}
+            totalPages={pagination.totalPages}
+            disabled={isLoading}
+            itemLabel="campaigns"
+            onPageChange={setPage}
+            onLimitChange={(nextLimit) => {
+              setLimit(nextLimit);
+              setPage(1);
+            }}
+          />
+        </section>
 
         <div className="grid items-start gap-6 lg:grid-cols-3">
           <section className="surface p-5">
@@ -491,9 +627,9 @@ const Broadcasts: React.FC = () => {
             <h2 className="sr-only">Broadcast analytics</h2>
             <div className="metric-grid">
               {[
-                { label: 'Total campaigns', value: broadcasts.length, icon: Radio, tone: 'tone-blue' },
-                { label: 'Messages sent', value: totalSent, icon: Send, tone: 'tone-peach' },
-                { label: 'Total recipients', value: totalRecipients, icon: Users, tone: 'tone-mint' },
+                { label: 'Total campaigns', value: summary.totalCampaigns, icon: Radio, tone: 'tone-blue' },
+                { label: 'Messages sent', value: summary.totalDelivered || totalSent, icon: Send, tone: 'tone-peach' },
+                { label: 'Page recipients', value: totalRecipients, icon: Users, tone: 'tone-mint' },
               ].map(({ label, value, icon: Icon, tone }) => (
                 <div key={label} className={`metric ${tone}`}>
                   <div className="metric-head">

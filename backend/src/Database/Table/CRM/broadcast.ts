@@ -3,6 +3,7 @@ import { BaseTable } from '../BaseTable';
 import { company } from '../Admin/company';
 
 @Entity()
+@Index('idx_broadcast_company_created', ['company_id', 'created_on'])
 export class broadcast extends BaseTable {
   @Column({ type: 'uuid', nullable: true })
   @Index()

@@ -1,8 +1,21 @@
+export interface PaginationMeta {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPrevPage: boolean;
+}
+
 export interface ApiResponse<T> {
   Type?: string;
   Message?: string;
   Success?: boolean;
   Data?: T;
+  Pagination?: PaginationMeta;
+  Counts?: Record<string, number>;
+  Summary?: Record<string, number>;
+  Limit?: number;
 }
 
 export interface Lead {
@@ -107,6 +120,23 @@ export interface InstagramConnectResult {
   /** Set when the user administers several eligible Pages and must choose one. */
   requires_page_selection?: boolean;
   choices?: { page_id: string; page_name: string; instagram_business_id: string }[];
+}
+
+export interface DashboardSummaryData {
+  range: '7d' | '14d' | '30d' | '90d' | 'all';
+  metrics: {
+    leadsInPeriod: number;
+    openConversations: number;
+    withHuman: number;
+    buyers: number;
+    buyerShare: number;
+  };
+  pipeline: Array<{ name: string; value: number }>;
+  chartBuckets: Array<{ key: string; day: string; leads: number }>;
+  attention: {
+    items: Lead[];
+    pagination: PaginationMeta;
+  };
 }
 
 /** Result of the human-agent claim/release endpoints. */

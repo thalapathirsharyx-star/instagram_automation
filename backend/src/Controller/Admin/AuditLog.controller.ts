@@ -4,11 +4,12 @@ import { AuditLogService } from '@Service/Admin/AuditLog.service';
 import { JWTAuthController } from '@Controller/JWTAuth.controller';
 import { AuditLogLazyLoadModel } from '@Model/Admin/AuditLog.model';
 import { AdminSubRoleGuard, SuperAdminRoles } from '@Service/Auth/AdminSubRoleGuard.service';
+import { TwoFactorEnforcedGuard } from '@Service/Auth/TwoFactorEnforcedGuard.service';
 import { JwtAuthGuard } from '@Service/Auth/JwtAuthGuard.service';
 
 @Controller({ path: "AuditLog", version: '1' })
 @ApiTags("Audit Log")
-@UseGuards(JwtAuthGuard, AdminSubRoleGuard)
+@UseGuards(JwtAuthGuard, TwoFactorEnforcedGuard, AdminSubRoleGuard)
 @SuperAdminRoles('Owner', 'Security', 'Support')
 export class AuditLogController extends JWTAuthController {
 

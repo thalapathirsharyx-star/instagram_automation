@@ -8,6 +8,7 @@ import { user_role } from './user_role';
 import { company } from './company';
 
 @Entity()
+@Index('idx_user_company_created', ['company_id', 'created_on'])
 export class user extends BaseTable {
   @Column({ type: 'uuid' })
   @Index()

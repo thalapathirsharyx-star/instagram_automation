@@ -34,6 +34,7 @@ export class payment_transaction extends BaseTable {
   payment_method: string;
 
   @Column({ type: 'varchar', nullable: true })
+  @Index('idx_payment_tx_provider_tx_id')
   provider_transaction_id: string;
 
   @Column({ type: 'jsonb', nullable: true })

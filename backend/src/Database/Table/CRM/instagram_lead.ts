@@ -4,6 +4,11 @@ import { company } from '../Admin/company';
 
 @Entity()
 @Unique(['instagram_handle', 'company_id'])
+@Index('idx_instagram_lead_company_last_msg', ['company_id', 'last_message_time'])
+@Index('idx_instagram_lead_company_qualified_last_msg', ['company_id', 'is_qualified', 'last_message_time'])
+@Index('idx_instagram_lead_company_created', ['company_id', 'created_on'])
+@Index('idx_instagram_lead_company_status_qualified', ['company_id', 'lead_status', 'is_qualified'])
+@Index('idx_instagram_lead_followup', ['lead_status', 'follow_up_sent'])
 export class instagram_lead extends BaseTable {
   @Column({ type: 'uuid', nullable: true })
   @Index()

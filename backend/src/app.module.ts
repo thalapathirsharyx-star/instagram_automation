@@ -14,8 +14,10 @@ import { UserRoleService } from '@Service/Admin/UserRole.service';
 import { AuthService } from '@Service/Auth/Auth.service';
 import { JwtStrategy } from '@Service/Auth/JwtStrategy.service';
 import { AdminSubRoleGuard } from '@Service/Auth/AdminSubRoleGuard.service';
+import { ClientAdminGuard } from '@Service/Auth/ClientAdminGuard.service';
 import { TwoFactorEnforcedGuard } from '@Service/Auth/TwoFactorEnforcedGuard.service';
 import { ImpersonationBlockGuard } from '@Service/Auth/ImpersonationBlockGuard.service';
+import { RateLimitGuard } from '@Service/Auth/RateLimitGuard.service';
 import { SecurityAlertService } from '@Service/Auth/SecurityAlert.service';
 import { EmailService } from '@Service/Email.service';
 import { EmailConfigController } from '@Controller/Admin/EmailConfig.controller';
@@ -143,8 +145,10 @@ import { SubscriptionCronService } from '@Service/Admin/SubscriptionCron.service
     CommonService,
     JwtStrategy,
     AdminSubRoleGuard,
+    ClientAdminGuard,
     TwoFactorEnforcedGuard,
     ImpersonationBlockGuard,
+    RateLimitGuard,
     SecurityAlertService,
     ErrorLogService,
     {
@@ -171,26 +175,45 @@ import { SubscriptionCronService } from '@Service/Admin/SubscriptionCron.service
     {
       provide: "REDIS_CLIENT",
       useFactory: () => {
+        // Fail commands fast when Redis is unreachable so try/catch fallbacks
+        // (admin lockout, webhook dedupe, cache) run instead of hanging requests.
+        const redisOptions = {
+          maxRetriesPerRequest: 1,
+          enableOfflineQueue: false,
+          connectTimeout: 2000,
+          commandTimeout: 2000,
+          enableReadyCheck: false,
+          retryStrategy: (times: number) => Math.min(times * 1000, 15000),
+        };
         let redisUrl = process.env.REDIS_URL;
+        let client: Redis;
         if (redisUrl) {
           // Upstash requires SSL/TLS. If the URL starts with redis://, upgrade it to rediss://
           if (redisUrl.includes('upstash.io') && redisUrl.startsWith('redis://')) {
             redisUrl = redisUrl.replace(/^redis:\/\//, 'rediss://');
           }
-          return new Redis(redisUrl, {
-            maxRetriesPerRequest: null,
-            enableReadyCheck: false,
+          client = new Redis(redisUrl, redisOptions);
+        } else {
+          const isUpstash = (process.env.REDIS_HOST || '').includes('upstash.io');
+          client = new Redis({
+            host: process.env.REDIS_HOST,
+            port: Number(process.env.REDIS_PORT || 6379),
+            password: process.env.REDIS_PASSWORD,
+            tls: isUpstash ? { rejectUnauthorized: false } : undefined,
+            ...redisOptions,
           });
         }
-        const isUpstash = (process.env.REDIS_HOST || '').includes('upstash.io');
-        return new Redis({
-          host: process.env.REDIS_HOST,
-          port: Number(process.env.REDIS_PORT || 6379),
-          password: process.env.REDIS_PASSWORD,
-          tls: isUpstash ? { rejectUnauthorized: false } : undefined,
-          maxRetriesPerRequest: null,
-          enableReadyCheck: false,
+        let loggedUnavailable = false;
+        client.on('error', (err) => {
+          if (!loggedUnavailable) {
+            loggedUnavailable = true;
+            console.warn('[REDIS] Connection error (using resilient fallbacks):', err.message);
+          }
         });
+        client.on('ready', () => {
+          loggedUnavailable = false;
+        });
+        return client;
       },
     },
     CacheService

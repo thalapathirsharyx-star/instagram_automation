@@ -1,14 +1,18 @@
-import { Body, Controller, Delete, Get, Param, Post, Put } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, Put, UseGuards } from '@nestjs/common';
 import { CurrentUser } from '@Helper/Common.helper';
 import { ApiTags } from '@nestjs/swagger';
 import { CountryService } from '@Service/Admin/Country.service';
 import { ResponseEnum } from '@Helper/Enum/ResponseEnum';
 import { CountryModel } from '@Model/Admin/Country.model';
 import { JWTAuthController } from '@Controller/JWTAuth.controller';
+import { JwtAuthGuard } from '@Service/Auth/JwtAuthGuard.service';
+import { AdminSubRoleGuard, SuperAdminRoles } from '@Service/Auth/AdminSubRoleGuard.service';
 
 
 @Controller({ path: "Country", version: '1' })
 @ApiTags("Country")
+@UseGuards(JwtAuthGuard, AdminSubRoleGuard)
+@SuperAdminRoles('Owner')
 export class CountryController extends JWTAuthController {
 
   constructor(private _CountryService: CountryService) {

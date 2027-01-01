@@ -34,6 +34,8 @@ const InstagramGlyph: React.FC<{ size?: number }> = ({ size = 26 }) => (
 );
 import { useToast } from '../context/ToastContext';
 import { ConfirmModal } from '../components/ConfirmModal';
+import { RetryNotice } from '../components/RetryNotice';
+import { Skeleton } from '../components/Skeleton';
 import { connectInstagram, getInstagramSettings, disconnectInstagram } from '../api/crm.api';
 
 const MetaIntegration: React.FC = () => {
@@ -41,32 +43,43 @@ const MetaIntegration: React.FC = () => {
   const [isConnecting, setIsConnecting] = useState(false);
   const [isConnected, setIsConnected] = useState(false);
   const [isLoadingStatus, setIsLoadingStatus] = useState(true);
+  const [statusError, setStatusError] = useState<string | null>(null);
   const [showGuide, setShowGuide] = useState(false);
   const [connectionDetails, setConnectionDetails] = useState<{ name: string, id: string } | null>(null);
   const [connectionWarnings, setConnectionWarnings] = useState<string[]>([]);
   const [confirmDisconnect, setConfirmDisconnect] = useState(false);
   const [isDisconnecting, setIsDisconnecting] = useState(false);
 
-  useEffect(() => {
+  const loadConnectionStatus = () => {
     setIsLoadingStatus(true);
-    getInstagramSettings().then(res => {
-      if (res.Success && res.Data?.isConnected) {
-        setIsConnected(true);
-        setConnectionDetails({
-          name: res.Data.page_name || 'Connected Account',
-          id: res.Data.business_id || ''
-        });
-        // The token monitor flags revoked or soon-to-expire access; tell the user to
-        // reconnect rather than letting automation fail silently.
-        if (res.Data.needs_reconnect) {
-          setConnectionWarnings([
-            res.Data.connection_detail ||
-            'Instagram access needs to be renewed. Please reconnect the account.'
-          ]);
+    setStatusError(null);
+    getInstagramSettings()
+      .then((res) => {
+        if (res.Success && res.Data?.isConnected) {
+          setIsConnected(true);
+          setConnectionDetails({
+            name: res.Data.page_name || 'Connected Account',
+            id: res.Data.business_id || '',
+          });
+          if (res.Data.needs_reconnect) {
+            setConnectionWarnings([
+              res.Data.connection_detail ||
+                'Instagram access needs to be renewed. Please reconnect the account.',
+            ]);
+          }
+        } else {
+          setIsConnected(false);
         }
-      }
-    }).catch(err => console.error('Failed to fetch IG settings:', err))
+      })
+      .catch((err) => {
+        console.error('Failed to fetch IG settings:', err);
+        setStatusError('Unable to verify Instagram connection status. Retry before reconnecting.');
+      })
       .finally(() => setIsLoadingStatus(false));
+  };
+
+  useEffect(() => {
+    loadConnectionStatus();
 
     const fbAppId = import.meta.env.VITE_FB_APP_ID || '955338716906984';
 
@@ -232,15 +245,32 @@ const MetaIntegration: React.FC = () => {
         </div>
 
         {isLoadingStatus ? (
-          <div className="surface-body flex items-center gap-3 text-[14px] text-ink-soft" role="status">
-            <Loader2 size={18} className="animate-spin text-ink-faint" />
-            Checking the connection…
+          <div className="surface-body space-y-4" role="status">
+            <span className="sr-only">Checking Instagram connection</span>
+            <div className="flex items-center gap-4">
+              <Skeleton className="h-12 w-12 shrink-0 rounded-2xl" />
+              <div className="flex-1 space-y-2">
+                <Skeleton className="h-4 w-44" />
+                <Skeleton className="h-3.5 w-60" />
+              </div>
+            </div>
+            <Skeleton className="h-24 w-full rounded-xl" />
+          </div>
+        ) : statusError ? (
+          <div className="surface-body">
+            <RetryNotice
+              title="Connection check failed"
+              message={statusError}
+              onRetry={loadConnectionStatus}
+            />
           </div>
         ) : isConnected ? (
           <>
             <div className="surface-body space-y-5">
-              <div className="inset-panel flex items-center gap-4 p-4">
-                <span className="icon-tile is-neutral h-12 w-12"><Smartphone size={22} /></span>
+              <div className="inset-panel flex items-center gap-4 border border-hairline p-4">
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#0A0A0A] text-[#FDE351] dark:bg-[#FDE351] dark:text-[#0A0A0A]">
+                  <Smartphone size={22} />
+                </span>
                 <div className="min-w-0">
                   <p className="truncate text-[16px] font-semibold text-ink">{connectionDetails?.name}</p>
                   <p className="mt-0.5 text-[13px] text-ink-soft">
@@ -303,7 +333,7 @@ const MetaIntegration: React.FC = () => {
             <div className="meta-connect-link" aria-hidden="true">
               <span className="meta-connect-node is-instagram"><InstagramGlyph /></span>
               <span className="meta-connect-line" />
-              <span className="meta-connect-node is-flazly"><img src="/Light Theme.png" alt="" /></span>
+              <span className="meta-connect-node is-flazly"><img src="/Dark theme.png" alt="" /></span>
             </div>
 
             <h3 className="meta-connect-title">Connect your Instagram professional account</h3>
@@ -397,7 +427,7 @@ const MetaIntegration: React.FC = () => {
             <ol className="modal-body space-y-5">
               {steps.map((step, i) => (
                 <li key={step.title} className="flex gap-4">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-viridian-tint text-[13px] font-semibold text-viridian">
+                  <span className="meta-step">
                     {i + 1}
                   </span>
                   <div className="min-w-0">

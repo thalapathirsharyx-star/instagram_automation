@@ -20,6 +20,26 @@ const MAX_TRIGGER_MESSAGE_LENGTH = 1000;
 // Public replies are meant to be one short line ("Sent you a DM 📩"), not the answer.
 const MAX_TRIGGER_PUBLIC_REPLY_LENGTH = 300;
 import { MoreThan } from 'typeorm';
+import {
+  buildPaginationMeta,
+  parsePaginationQuery,
+  type PaginationQueryInput,
+} from '@Helper/Pagination.helper';
+
+export interface LeadsListQuery extends PaginationQueryInput {
+  qualified?: string;
+  status?: string;
+  filter?: string;
+}
+
+export interface DashboardSummaryQuery extends PaginationQueryInput {
+  range?: string;
+  attentionFilter?: string;
+}
+
+export interface CommentTriggersQuery extends PaginationQueryInput {
+  status?: string;
+}
 import { MailerService } from './Mailer.service';
 import { Redis } from 'ioredis';
 
@@ -512,11 +532,15 @@ export class InstagramService {
       }
     }
 
+    const company = igBusinessId
+      ? await CompanyTable.findOne({ where: { instagram_business_id: igBusinessId } })
+      : (typeof input !== 'string' && input?.company_id)
+        ? await CompanyTable.findOne({ where: { id: input.company_id } })
+        : null;
+    const companyId = company?.id || (typeof input !== 'string' ? input?.company_id : undefined);
+
     let context: InstagramMessageContext;
     if (typeof input === 'string') {
-      const company = await CompanyTable.findOne({ where: { instagram_business_id: igBusinessId } });
-      const companyId = company?.id;
-
       context = {
         instagram_handle: input,
         customer_name: 'Customer',
@@ -530,11 +554,8 @@ export class InstagramService {
         auto_reply_settings: { is_enabled: true, min_delay_ms: 1000, max_delay_ms: 3000, allow_ai_override: true }
       };
     } else {
-      context = input;
+      context = { ...input, company_id: companyId };
     }
-
-    const company = await CompanyTable.findOne({ where: { instagram_business_id: igBusinessId } });
-    const companyId = company?.id;
 
     if (company) {
       // 1. Expiration Check
@@ -645,7 +666,7 @@ export class InstagramService {
             }
             if (updated) {
               await lead.save();
-              this.instagramGateway.emitNewMessage({ lead });
+              this.instagramGateway.emitNewMessage({ company_id: companyId, lead });
             }
           }
         }).catch(() => undefined);
@@ -1012,9 +1033,16 @@ export class InstagramService {
     // 100% Exceeded alert
     if (percent >= 100) {
       const key = `ai_usage_alert_100:${company.id}:${currentMonth}`;
-      const sent = await this.redisClient.get(key);
+      let sent: string | null = null;
+      try {
+        sent = await this.redisClient.get(key);
+        if (!sent) {
+          await this.redisClient.set(key, 'true', 'EX', 30 * 24 * 60 * 60); // 30 days expiry
+        }
+      } catch (err: any) {
+        console.warn('[ALERT 100%] Redis unavailable, skipping duplicate check:', err.message);
+      }
       if (!sent) {
-        await this.redisClient.set(key, 'true', 'EX', 30 * 24 * 60 * 60); // 30 days expiry
         await this.mailerService.SendMail({
           to: company.email,
           subject: `[ALERT] AI Response Limits Reached - ${company.name}`,
@@ -1028,9 +1056,16 @@ export class InstagramService {
     // 80% Warning alert
     else if (percent >= 80) {
       const key = `ai_usage_alert_80:${company.id}:${currentMonth}`;
-      const sent = await this.redisClient.get(key);
+      let sent: string | null = null;
+      try {
+        sent = await this.redisClient.get(key);
+        if (!sent) {
+          await this.redisClient.set(key, 'true', 'EX', 30 * 24 * 60 * 60); // 30 days expiry
+        }
+      } catch (err: any) {
+        console.warn('[ALERT 80%] Redis unavailable, skipping duplicate check:', err.message);
+      }
       if (!sent) {
-        await this.redisClient.set(key, 'true', 'EX', 30 * 24 * 60 * 60); // 30 days expiry
         await this.mailerService.SendMail({
           to: company.email,
           subject: `[WARNING] AI Response Limit approaching 80% - ${company.name}`,
@@ -1104,18 +1139,88 @@ export class InstagramService {
     await lead.save();
   }
 
-  async getAllLeads(companyId: string, isQualified?: boolean) {
-    const where: any = { company_id: companyId as any };
-    if (isQualified === true) where.is_qualified = true;
-    if (isQualified === false) where.is_qualified = false;
-    // If undefined, we don't add the filter, showing all leads.
+  async getAllLeads(companyId: string, qualifiedOrQuery?: boolean | LeadsListQuery) {
+    const isQueryObject = typeof qualifiedOrQuery === 'object' && qualifiedOrQuery !== null;
+    const query: LeadsListQuery | undefined = isQueryObject ? qualifiedOrQuery : undefined;
 
-    const leads = await instagram_lead.find({
-      where,
-      order: { last_message_time: 'DESC' }
+    let isQualified: boolean | undefined = typeof qualifiedOrQuery === 'boolean' ? qualifiedOrQuery : undefined;
+    if (query?.qualified === 'true') isQualified = true;
+    if (query?.qualified === 'false') isQualified = false;
+
+    const parsed = parsePaginationQuery(query, {
+      defaultLimit: 20,
+      maxLimit: 100,
+      allowedSortFields: ['last_message_time', 'lead_score', 'created_on', 'customer_name'] as const,
+      defaultSortBy: 'last_message_time',
+      defaultSortOrder: 'DESC',
     });
 
-    // Asynchronously backfill missing profile pic or username for active leads
+    const hasServerFiltering =
+      parsed.isPaginated ||
+      Boolean(parsed.search) ||
+      Boolean(query?.status && query.status !== 'All') ||
+      Boolean(query?.filter && query.filter !== 'all');
+
+    if (!companyId) {
+      return hasServerFiltering
+        ? {
+            items: [],
+            pagination: buildPaginationMeta(parsed.page, parsed.limit, 0),
+            counts: { All: 0, New: 0, Hot: 0, Needs_Human: 0, Handoff: 0, Buyer: 0, Lost: 0, all: 0, needs_you: 0, assistant: 0 },
+          }
+        : [];
+    }
+
+    const qb = instagram_lead.createQueryBuilder('l')
+      .addSelect('l.created_on')
+      .where('l.company_id = :companyId', { companyId });
+
+    if (isQualified === true) qb.andWhere('l.is_qualified = true');
+    if (isQualified === false) qb.andWhere('l.is_qualified = false');
+
+    if (query?.status && query.status !== 'All') {
+      qb.andWhere('l.lead_status = :leadStatus', { leadStatus: query.status });
+    }
+
+    if (query?.filter === 'needs_you') {
+      qb.andWhere("l.lead_status = 'Needs_Human'");
+    } else if (query?.filter === 'assistant') {
+      qb.andWhere('l.human_agent_active = false');
+    }
+
+    if (parsed.search) {
+      qb.andWhere(
+        "(l.customer_name ILIKE :q OR COALESCE(l.instagram_username, '') ILIKE :q OR l.instagram_handle ILIKE :q)",
+        { q: `%${parsed.search}%` },
+      );
+    }
+
+    const sortColumnMap: Record<'last_message_time' | 'lead_score' | 'created_on' | 'customer_name', string> = {
+      last_message_time: 'l.last_message_time',
+      lead_score: 'l.lead_score',
+      created_on: 'l.created_on',
+      customer_name: 'l.customer_name',
+    };
+    const sortExpr = sortColumnMap[parsed.sortBy];
+    qb.orderBy(sortExpr, parsed.sortOrder);
+    if (sortExpr !== 'l.created_on') {
+      qb.addOrderBy('l.created_on', 'DESC');
+    }
+
+    let leads: instagram_lead[];
+    let total = 0;
+
+    if (hasServerFiltering) {
+      qb.take(parsed.limit).skip(parsed.skip);
+      const [rows, count] = await qb.getManyAndCount();
+      leads = rows;
+      total = count;
+    } else {
+      leads = await qb.getMany();
+      total = leads.length;
+    }
+
+    // Asynchronously backfill missing profile pic or username for visible leads
     const missing = leads.filter(l => !l.profile_pic_url || !l.instagram_username).slice(0, 5);
     if (missing.length > 0) {
       CompanyTable.findOne({ where: { id: companyId as any } }).then(async (company) => {
@@ -1129,21 +1234,239 @@ export class InstagramService {
             if (profile.profile_pic && profile.profile_pic !== ml.profile_pic_url) { ml.profile_pic_url = profile.profile_pic; changed = true; }
             if (changed) {
               await ml.save();
-              this.instagramGateway.emitNewMessage({ lead: ml });
+              this.instagramGateway.emitNewMessage({ company_id: companyId, lead: ml });
             }
           }
         }
       }).catch(() => undefined);
     }
 
-    return leads;
+    if (!hasServerFiltering) {
+      return leads;
+    }
+
+    // Compute workspace-wide status and thread facet counts in SQL for tab pills.
+    const countsQb = instagram_lead.createQueryBuilder('l')
+      .select('COUNT(*)::int', 'total_all')
+      .addSelect("COUNT(*) FILTER (WHERE l.lead_status = 'New')::int", 'New')
+      .addSelect("COUNT(*) FILTER (WHERE l.lead_status = 'Hot')::int", 'Hot')
+      .addSelect("COUNT(*) FILTER (WHERE l.lead_status = 'Needs_Human')::int", 'Needs_Human')
+      .addSelect("COUNT(*) FILTER (WHERE l.lead_status = 'Handoff')::int", 'Handoff')
+      .addSelect("COUNT(*) FILTER (WHERE l.lead_status = 'Buyer')::int", 'Buyer')
+      .addSelect("COUNT(*) FILTER (WHERE l.lead_status = 'Lost')::int", 'Lost')
+      .addSelect('COUNT(*) FILTER (WHERE l.human_agent_active = false)::int', 'assistant')
+      .where('l.company_id = :companyId', { companyId });
+    if (isQualified === true) countsQb.andWhere('l.is_qualified = true');
+    if (isQualified === false) countsQb.andWhere('l.is_qualified = false');
+
+    const rawCounts = await countsQb.getRawOne<Record<string, number>>();
+    return {
+      items: leads,
+      pagination: buildPaginationMeta(parsed.page, parsed.limit, total),
+      counts: {
+        All: Number(rawCounts?.total_all ?? 0),
+        New: Number(rawCounts?.New ?? 0),
+        Hot: Number(rawCounts?.Hot ?? 0),
+        Needs_Human: Number(rawCounts?.Needs_Human ?? 0),
+        Handoff: Number(rawCounts?.Handoff ?? 0),
+        Buyer: Number(rawCounts?.Buyer ?? 0),
+        Lost: Number(rawCounts?.Lost ?? 0),
+        all: Number(rawCounts?.total_all ?? 0),
+        needs_you: Number(rawCounts?.Needs_Human ?? 0),
+        assistant: Number(rawCounts?.assistant ?? 0),
+      },
+    };
   }
 
-  async getMessagesByLead(leadId: string, companyId?: string) {
-    return await instagram_message.find({
-      where: { lead_id: leadId, company_id: companyId },
-      order: { created_on: 'ASC' }
+  async getDashboardSummary(companyId: string, query?: DashboardSummaryQuery) {
+    const range = ['7d', '14d', '30d', '90d', 'all'].includes(String(query?.range))
+      ? String(query?.range)
+      : '7d';
+
+    const parsed = parsePaginationQuery(query, {
+      defaultLimit: 8,
+      maxLimit: 50,
+      allowedSortFields: ['priority', 'lead_score', 'last_message_time'] as const,
+      defaultSortBy: 'priority',
+      defaultSortOrder: 'DESC',
     });
+
+    const daysMap: Record<string, number> = { '7d': 7, '14d': 14, '30d': 30, '90d': 90 };
+    const rangeDays = daysMap[range] ?? null;
+    const cutoffDate = rangeDays ? new Date(Date.now() - rangeDays * 24 * 60 * 60 * 1000) : null;
+
+    // 1. KPI metrics + pipeline breakdown in SQL within the selected time window
+    const kpiQb = instagram_lead.createQueryBuilder('l')
+      .select('COUNT(*)::int', 'total_leads')
+      .addSelect("COUNT(*) FILTER (WHERE l.lead_status != 'Lost')::int", 'open_conversations')
+      .addSelect('COUNT(*) FILTER (WHERE l.human_agent_active = true)::int', 'with_human')
+      .addSelect("COUNT(*) FILTER (WHERE l.lead_status = 'Buyer')::int", 'buyers')
+      .where('l.company_id = :companyId', { companyId });
+    if (cutoffDate) {
+      kpiQb.andWhere('COALESCE(l.created_on, l.last_message_time) >= :cutoff', { cutoff: cutoffDate });
+    }
+
+    const pipelineQb = instagram_lead.createQueryBuilder('l')
+      .select('l.lead_status', 'name')
+      .addSelect('COUNT(*)::int', 'value')
+      .where('l.company_id = :companyId', { companyId });
+    if (cutoffDate) {
+      pipelineQb.andWhere('COALESCE(l.created_on, l.last_message_time) >= :cutoff', { cutoff: cutoffDate });
+    }
+    pipelineQb.groupBy('l.lead_status').orderBy('value', 'DESC');
+
+    // 2. Daily lead volume buckets for chart
+    const dailyQb = instagram_lead.createQueryBuilder('l')
+      .select("TO_CHAR(DATE_TRUNC('day', COALESCE(l.created_on, l.last_message_time)), 'YYYY-MM-DD')", 'day_key')
+      .addSelect('COUNT(*)::int', 'leads')
+      .where('l.company_id = :companyId', { companyId });
+    if (cutoffDate) {
+      dailyQb.andWhere('COALESCE(l.created_on, l.last_message_time) >= :cutoff', { cutoff: cutoffDate });
+    }
+    dailyQb.groupBy('day_key').orderBy('day_key', 'ASC');
+
+    // 3. Paginated Needs-your-attention rows
+    const attentionQb = instagram_lead.createQueryBuilder('l')
+      .addSelect('l.created_on')
+      .where('l.company_id = :companyId', { companyId });
+
+    const attentionFilter = String(query?.attentionFilter || 'all');
+    if (attentionFilter === 'needs_human') {
+      attentionQb.andWhere("(l.lead_status = 'Needs_Human' OR l.human_agent_active = true)");
+    } else if (attentionFilter === 'hot') {
+      attentionQb.andWhere("(l.lead_status = 'Hot' OR l.lead_score >= 7)");
+    } else if (attentionFilter === 'new') {
+      attentionQb.andWhere("l.lead_status = 'New'");
+    } else {
+      attentionQb.andWhere("l.lead_status NOT IN ('Lost', 'Buyer')");
+    }
+
+    if (parsed.search) {
+      attentionQb.andWhere(
+        "(l.customer_name ILIKE :q OR COALESCE(l.instagram_username, '') ILIKE :q OR l.instagram_handle ILIKE :q)",
+        { q: `%${parsed.search}%` },
+      );
+    }
+
+    if (parsed.sortBy === 'lead_score') {
+      attentionQb.orderBy('l.lead_score', parsed.sortOrder).addOrderBy('l.last_message_time', 'DESC');
+    } else if (parsed.sortBy === 'last_message_time') {
+      attentionQb.orderBy('l.last_message_time', parsed.sortOrder);
+    } else {
+      attentionQb
+        .addSelect("CASE WHEN l.lead_status = 'Needs_Human' THEN 1 ELSE 0 END", 'needs_rank')
+        .orderBy('needs_rank', 'DESC')
+        .addOrderBy('l.lead_score', 'DESC')
+        .addOrderBy('l.last_message_time', 'DESC');
+    }
+
+    const [rawKpi, rawPipeline, rawDaily, [attentionItems, attentionTotal]] = await Promise.all([
+      kpiQb.getRawOne<{ total_leads: number; open_conversations: number; with_human: number; buyers: number }>(),
+      pipelineQb.getRawMany<{ name: string; value: number }>(),
+      dailyQb.getRawMany<{ day_key: string; leads: number }>(),
+      attentionQb.take(parsed.limit).skip(parsed.skip).getManyAndCount(),
+    ]);
+
+    const leadsInPeriod = Number(rawKpi?.total_leads ?? 0);
+    const buyers = Number(rawKpi?.buyers ?? 0);
+
+    // Format time-series chart points cleanly from aggregated daily buckets
+    const dailyMap = new Map(rawDaily.map((d) => [d.day_key, Number(d.leads) || 0]));
+    const chartBuckets: { key: string; day: string; leads: number }[] = [];
+
+    if (rangeDays !== null && rangeDays <= 30) {
+      for (let i = rangeDays - 1; i >= 0; i--) {
+        const d = new Date();
+        d.setHours(0, 0, 0, 0);
+        d.setDate(d.getDate() - i);
+        const key = d.toISOString().slice(0, 10);
+        chartBuckets.push({
+          key,
+          day:
+            rangeDays <= 7
+              ? d.toLocaleDateString('en-US', { weekday: 'short' })
+              : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+          leads: dailyMap.get(key) ?? 0,
+        });
+      }
+    } else {
+      const now = new Date();
+      const firstDayKey = rawDaily[0]?.day_key;
+      const start =
+        rangeDays === 90
+          ? new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000)
+          : firstDayKey
+            ? new Date(`${firstDayKey}T00:00:00.000Z`)
+            : new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+
+      const bucketCount = 10;
+      const intervalMs = Math.max((now.getTime() - start.getTime()) / bucketCount, 24 * 60 * 60 * 1000);
+      for (let i = 0; i <= bucketCount; i++) {
+        const bucketTime = new Date(start.getTime() + i * intervalMs);
+        chartBuckets.push({
+          key: bucketTime.toISOString(),
+          day: bucketTime.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+          leads: 0,
+        });
+      }
+      for (const [dayKey, count] of dailyMap.entries()) {
+        if (!dayKey) continue;
+        const t = new Date(`${dayKey}T12:00:00.000Z`).getTime();
+        if (t < start.getTime() || t > now.getTime()) continue;
+        const idx = Math.min(Math.floor((t - start.getTime()) / intervalMs), bucketCount);
+        if (chartBuckets[idx]) chartBuckets[idx].leads += count;
+      }
+    }
+
+    return {
+      range,
+      metrics: {
+        leadsInPeriod,
+        openConversations: Number(rawKpi?.open_conversations ?? 0),
+        withHuman: Number(rawKpi?.with_human ?? 0),
+        buyers,
+        buyerShare: leadsInPeriod > 0 ? Math.round((buyers / leadsInPeriod) * 100) : 0,
+      },
+      pipeline: rawPipeline.map((p) => ({ name: p.name, value: Number(p.value) || 0 })),
+      chartBuckets,
+      attention: {
+        items: attentionItems,
+        pagination: buildPaginationMeta(parsed.page, parsed.limit, attentionTotal),
+      },
+    };
+  }
+
+  async getMessagesByLead(leadId: string, companyId?: string, query?: PaginationQueryInput) {
+    const parsed = parsePaginationQuery(query, {
+      defaultLimit: 50,
+      maxLimit: 200,
+      allowedSortFields: ['created_on'] as const,
+      defaultSortBy: 'created_on',
+      defaultSortOrder: 'DESC',
+    });
+
+    const qb = instagram_message.createQueryBuilder('m')
+      .addSelect('m.created_on')
+      .where('m.lead_id = :leadId', { leadId });
+    if (companyId) {
+      qb.andWhere('m.company_id = :companyId', { companyId });
+    }
+
+    if (!parsed.isPaginated) {
+      return await qb.orderBy('m.created_on', 'ASC').getMany();
+    }
+
+    // Fetch newest-first page so UI loads most recent chat history cleanly, then chronological order.
+    const [descRows, total] = await qb
+      .orderBy('m.created_on', 'DESC')
+      .take(parsed.limit)
+      .skip(parsed.skip)
+      .getManyAndCount();
+
+    return {
+      items: descRows.reverse(),
+      pagination: buildPaginationMeta(parsed.page, parsed.limit, total),
+    };
   }
 
   private async sendSenderAction(recipientId: string, action: string, token: string) {
@@ -1314,8 +1637,8 @@ export class InstagramService {
     return { Success: true, Data: { lead_id: lead.id, human_agent_active: false } };
   }
 
-  async getKnowledgeBase(companyId: string) {
-    return await this.knowledgeBaseService.getKnowledgeBase(companyId);
+  async getKnowledgeBase(companyId: string, query?: PaginationQueryInput & { tab?: string }) {
+    return await this.knowledgeBaseService.getKnowledgeBase(companyId, query);
   }
 
   async createKnowledgeItem(companyId: string, data: any) {
@@ -1405,6 +1728,10 @@ export class InstagramService {
   async updatePrompt(companyId: string, prompt: string) {
     const company = await CompanyTable.findOne({ where: { id: companyId as any } });
     if (company) {
+      const limits = PLAN_LIMITS[company.plan || 'Free'] || PLAN_LIMITS.Free;
+      if (!limits.hasFullAi) {
+        throw new ForbiddenException('Custom AI Persona is available on Pro and Business plans.');
+      }
       company.system_prompt = prompt;
       await company.save();
     }
@@ -1424,11 +1751,62 @@ export class InstagramService {
     return { Success: true };
   }
 
-  async getCommentTriggers(companyId: string) {
-    return await comment_trigger.find({
-      where: { company_id: companyId },
-      order: { created_on: 'DESC' }
+  async getCommentTriggers(companyId: string, query?: CommentTriggersQuery) {
+    const parsed = parsePaginationQuery(query, {
+      defaultLimit: 10,
+      maxLimit: 100,
+      allowedSortFields: ['created_on', 'keyword'] as const,
+      defaultSortBy: 'created_on',
+      defaultSortOrder: 'DESC',
     });
+
+    if (!parsed.isPaginated && !parsed.search && (!query?.status || query.status === 'all')) {
+      return await comment_trigger.find({
+        where: { company_id: companyId },
+        order: { created_on: 'DESC' }
+      });
+    }
+
+    const qb = comment_trigger.createQueryBuilder('ct')
+      .addSelect('ct.created_on')
+      .where('ct.company_id = :companyId', { companyId });
+
+    if (query?.status === 'active') {
+      qb.andWhere('ct.is_active = true');
+    } else if (query?.status === 'paused') {
+      qb.andWhere('ct.is_active = false');
+    }
+
+    if (parsed.search) {
+      qb.andWhere(
+        "(ct.keyword ILIKE :q OR ct.post_title ILIKE :q OR ct.reply_message ILIKE :q OR COALESCE(ct.public_reply_message, '') ILIKE :q)",
+        { q: `%${parsed.search}%` },
+      );
+    }
+
+    const sortCol = parsed.sortBy === 'keyword' ? 'ct.keyword' : 'ct.created_on';
+    qb.orderBy(sortCol, parsed.sortOrder);
+
+    const summaryQb = comment_trigger.createQueryBuilder('ct')
+      .select('COUNT(*)::int', 'all_count')
+      .addSelect('COUNT(*) FILTER (WHERE ct.is_active = true)::int', 'active_count')
+      .addSelect('COUNT(*) FILTER (WHERE ct.is_active = false)::int', 'paused_count')
+      .where('ct.company_id = :companyId', { companyId });
+
+    const [[items, total], rawSummary] = await Promise.all([
+      qb.take(parsed.limit).skip(parsed.skip).getManyAndCount(),
+      summaryQb.getRawOne<{ all_count: number; active_count: number; paused_count: number }>(),
+    ]);
+
+    return {
+      items,
+      pagination: buildPaginationMeta(parsed.page, parsed.limit, total),
+      summary: {
+        all: Number(rawSummary?.all_count ?? 0),
+        active: Number(rawSummary?.active_count ?? 0),
+        paused: Number(rawSummary?.paused_count ?? 0),
+      },
+    };
   }
 
   /**

@@ -1,13 +1,17 @@
-import { Body, Controller, Delete, Get, Param, Post, Put } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, Put, UseGuards } from '@nestjs/common';
 import { CurrentUser } from '@Helper/Common.helper';
 import { ApiTags } from '@nestjs/swagger';
 import { UserRoleService } from '@Service/Admin/UserRole.service';
 import { ResponseEnum } from '@Helper/Enum/ResponseEnum';
 import { UserRoleModel } from '@Model/Admin/UserRole.model';
 import { JWTAuthController } from '@Controller/JWTAuth.controller';
+import { JwtAuthGuard } from '@Service/Auth/JwtAuthGuard.service';
+import { AdminSubRoleGuard, SuperAdminRoles } from '@Service/Auth/AdminSubRoleGuard.service';
 
 @Controller({ path: "UserRole", version: '1' })
 @ApiTags("User Role")
+@UseGuards(JwtAuthGuard, AdminSubRoleGuard)
+@SuperAdminRoles('Owner')
 export class UserRoleController extends JWTAuthController {
 
   constructor(private _UserRoleService: UserRoleService) {

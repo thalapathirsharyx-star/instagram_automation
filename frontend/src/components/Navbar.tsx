@@ -148,6 +148,21 @@ const NavDropdown: React.FC<NavDropdownProps> = ({
   </div>
 );
 
+/** Shared brand lockup inside the dark floating navbar pill. */
+const NavBrand: React.FC<{ onClick?: () => void }> = ({ onClick }) => (
+  <Link to="/" onClick={onClick} aria-label="Flazly home" className="lp-nav-logo group shrink-0">
+    <span
+      className="lp-nav-logo-mark transition-transform duration-200 group-hover:scale-105"
+      aria-hidden="true"
+    >
+      <img src="/Dark theme.png" alt="" className="lp-nav-logo-img" />
+    </span>
+    <span className="lp-wordmark">
+      Flaz<span className="lp-wordmark-accent">ly</span>
+    </span>
+  </Link>
+);
+
 const Navbar: React.FC = () => {
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -186,16 +201,7 @@ const Navbar: React.FC = () => {
           {/* Desktop Floating Dark Pill */}
           <div className="hidden md:flex justify-center w-full">
             <div className="fz-nav-pill mockup-dark inline-flex items-center gap-1">
-            <Link to="/" className="flex items-center gap-2 pl-2 pr-3 py-1 group shrink-0">
-              <img
-                src="/Dark theme.png"
-                alt="Flazly Logo"
-                className="w-7 h-7 object-contain transition-transform duration-300 group-hover:scale-105"
-              />
-              <span className="lp-wordmark text-[18px] text-white">
-                Flaz<span className="text-[#FDE351]">ly</span>
-              </span>
-            </Link>
+            <NavBrand />
 
             <span className="h-4 w-px bg-white/15 mx-0.5 shrink-0" aria-hidden="true" />
 
@@ -264,13 +270,8 @@ const Navbar: React.FC = () => {
 
           {/* Mobile Compact Floating Dark Bar */}
           <div className="flex md:hidden w-full">
-            <div className="fz-nav-pill mockup-dark flex items-center justify-between w-full px-3 py-1.5">
-              <Link to="/" className="flex items-center gap-2">
-                <img src="/Dark theme.png" alt="Flazly Logo" className="w-7 h-7 object-contain" />
-                <span className="lp-wordmark text-[18px] text-white">
-                  Flaz<span className="text-[#FDE351]">ly</span>
-                </span>
-              </Link>
+            <div className="fz-nav-pill mockup-dark flex items-center justify-between w-full px-2 py-1.5">
+              <NavBrand onClick={() => setMobileOpen(false)} />
               <button
                 className="text-white p-1.5 cursor-pointer"
                 aria-label="Toggle Menu"

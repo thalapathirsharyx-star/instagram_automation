@@ -1,13 +1,17 @@
-import { Body, Controller, Get, Patch } from '@nestjs/common';
+import { Body, Controller, Get, Patch, UseGuards } from '@nestjs/common';
 import { EmailConfigModel } from '@Model/Admin/EmailConfig.model';
 import { CurrentUser } from '@Helper/Common.helper';
 import { ApiTags } from '@nestjs/swagger';
 import { EmailConfigService } from '@Service/Admin/EmailConfig.service';
 import { ResponseEnum } from '@Helper/Enum/ResponseEnum';
 import { JWTAuthController } from '@Controller/JWTAuth.controller';
+import { JwtAuthGuard } from '@Service/Auth/JwtAuthGuard.service';
+import { AdminSubRoleGuard, SuperAdminRoles } from '@Service/Auth/AdminSubRoleGuard.service';
 
 @Controller({ path: "EmailConfig", version: '1' })
 @ApiTags("Email Config")
+@UseGuards(JwtAuthGuard, AdminSubRoleGuard)
+@SuperAdminRoles('Owner', 'Security')
 export class EmailConfigController extends JWTAuthController {
 
   constructor(private _EmailConfigService: EmailConfigService) {

@@ -1,12 +1,24 @@
 import { Body, Controller, Delete, Get, Param, Post, Put, Query, Req, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { InstagramService } from '@Service/Instagram.service';
+import {
+  InstagramService,
+  type LeadsListQuery,
+  type DashboardSummaryQuery,
+  type CommentTriggersQuery,
+} from '@Service/Instagram.service';
+import {
+  shouldPaginateQuery,
+  type PaginationQueryInput,
+} from '@Helper/Pagination.helper';
 import { InstagramMessageContext } from '@Model/Instagram.model';
 import { ResponseEnum } from '@Helper/Enum/ResponseEnum';
 import { AuthBaseController } from './AuthBase.controller';
 
 import { JwtAuthGuard } from '@Service/Auth/JwtAuthGuard.service';
+import { ClientAdminGuard } from '@Service/Auth/ClientAdminGuard.service';
+import { ImpersonationBlockGuard } from '@Service/Auth/ImpersonationBlockGuard.service';
+import { RateLimitGuard, RateLimit } from '@Service/Auth/RateLimitGuard.service';
 import { UseGuards, HttpException, HttpStatus } from '@nestjs/common';
 import * as crypto from 'crypto';
 
@@ -196,7 +208,7 @@ export class InstagramController extends AuthBaseController {
 
   // --- PROTECTED ENDPOINTS (DASHBOARD & CRM) ---
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, ImpersonationBlockGuard)
   @Post('Connect')
   async Connect(@Body() body: { token: string; pageId?: string }, @Req() req: any) {
     if (!body?.token) {
@@ -227,7 +239,7 @@ export class InstagramController extends AuthBaseController {
    * A human agent takes over a conversation. While held, the automation engine stops
    * replying and outbound messages are attributed to this agent.
    */
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, ImpersonationBlockGuard)
   @Post('Leads/:leadId/Handoff')
   async ClaimConversation(@Param('leadId') leadId: string, @Req() req: any) {
     const result = await this._InstagramService.claimConversation(
@@ -239,14 +251,14 @@ export class InstagramController extends AuthBaseController {
   }
 
   /** Returns a conversation to the automation engine. */
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, ImpersonationBlockGuard)
   @Post('Leads/:leadId/Release')
   async ReleaseConversation(@Param('leadId') leadId: string, @Req() req: any) {
     const result = await this._InstagramService.releaseConversation(req.user?.company_id, leadId);
     return this.SendResponseData(result);
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, ImpersonationBlockGuard)
   @Post('Disconnect')
   async Disconnect(@Req() req: any) {
     const result = await this._InstagramService.disconnectInstagramAccount(req.user?.company_id);
@@ -257,7 +269,7 @@ export class InstagramController extends AuthBaseController {
    * Self-serve data erasure. Backs the "Delete Account & Purge Data" action that the
    * published data-deletion instructions tell users (and Meta reviewers) to use.
    */
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, ClientAdminGuard, ImpersonationBlockGuard)
   @Post('PurgeData')
   async PurgeData(@Req() req: any) {
     const companyId = req.user?.company_id;
@@ -268,14 +280,14 @@ export class InstagramController extends AuthBaseController {
     return this.SendResponseData(result);
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, ImpersonationBlockGuard)
   @Post('Settings')
   async UpdateSettings(@Body() data: any, @Req() req: any) {
     const result = await this._InstagramService.updateIntegrationSettings(req.user?.company_id, data);
     return this.SendResponseData(result);
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, ImpersonationBlockGuard)
   @Post('Welcome')
   async SetWelcome(@Body('message') message: string, @Req() req: any) {
     const result = await this._InstagramService.updateWelcomeMessage(req.user?.company_id, message);
@@ -289,33 +301,77 @@ export class InstagramController extends AuthBaseController {
     return this.SendResponseData(result);
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, ImpersonationBlockGuard, RateLimitGuard)
+  @RateLimit(30, 60, 'company')
   @Post('Process')
-  async Process(@Body() context: InstagramMessageContext) {
-    const result = await this._InstagramService.processIncomingMessage(context);
+  async Process(@Body() context: InstagramMessageContext, @Req() req: any) {
+    if (!req.user?.company_id) {
+      throw new HttpException('No workspace is associated with this account', HttpStatus.BAD_REQUEST);
+    }
+    const result = await this._InstagramService.processIncomingMessage({
+      ...context,
+      company_id: req.user.company_id
+    });
     return this.SendResponseData(result);
   }
 
   @UseGuards(JwtAuthGuard)
+  @Get('DashboardSummary')
+  async DashboardSummary(@Req() req: any, @Query() query: DashboardSummaryQuery) {
+    const companyId = req.user?.company_id;
+    if (!companyId) {
+      throw new HttpException('No workspace is associated with this account', HttpStatus.BAD_REQUEST);
+    }
+    const summary = await this._InstagramService.getDashboardSummary(companyId, query);
+    return { Data: summary };
+  }
+
+  @UseGuards(JwtAuthGuard)
   @Get('Leads')
-  async Leads(@Req() req: any, @Query('qualified') qualified?: string) {
-    let isQualified: boolean | undefined = undefined;
-    if (qualified === 'true') isQualified = true;
-    if (qualified === 'false') isQualified = false;
-    
-    console.log(`[DEBUG] Fetching leads for company: ${req.user?.company_id}, isQualified: ${isQualified}`);
-    const leads = await this._InstagramService.getAllLeads(req.user?.company_id, isQualified);
-    return { Data: leads };
+  async Leads(@Req() req: any, @Query() query: LeadsListQuery) {
+    const companyId = req.user?.company_id;
+    const isPaginatedRequest =
+      shouldPaginateQuery(query) ||
+      Boolean(query?.search) ||
+      Boolean(query?.status && query.status !== 'All') ||
+      Boolean(query?.filter && query.filter !== 'all');
+
+    if (!isPaginatedRequest) {
+      let isQualified: boolean | undefined = undefined;
+      if (query?.qualified === 'true') isQualified = true;
+      if (query?.qualified === 'false') isQualified = false;
+      const leads = await this._InstagramService.getAllLeads(companyId, isQualified);
+      return { Data: leads };
+    }
+
+    const result: any = await this._InstagramService.getAllLeads(companyId, query);
+    return {
+      Data: result.items,
+      Pagination: result.pagination,
+      Counts: result.counts,
+    };
   }
 
   @UseGuards(JwtAuthGuard)
   @Get('Messages/:LeadId')
-  async Messages(@Param('LeadId') LeadId: string, @Req() req: any) {
-    const messages = await this._InstagramService.getMessagesByLead(LeadId, req.user?.company_id);
-    return { Data: messages };
+  async Messages(
+    @Param('LeadId') LeadId: string,
+    @Req() req: any,
+    @Query() query: PaginationQueryInput,
+  ) {
+    if (!shouldPaginateQuery(query)) {
+      const messages = await this._InstagramService.getMessagesByLead(LeadId, req.user?.company_id);
+      return { Data: messages };
+    }
+    const result: any = await this._InstagramService.getMessagesByLead(LeadId, req.user?.company_id, query);
+    return {
+      Data: result.items,
+      Pagination: result.pagination,
+    };
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, ImpersonationBlockGuard, RateLimitGuard)
+  @RateLimit(60, 60, 'company')
   @Post('SendMessage')
   async SendMessage(@Body() body: { leadId: string, text: string }, @Req() req: any) {
     if (!body?.text?.trim()) {
@@ -339,19 +395,27 @@ export class InstagramController extends AuthBaseController {
 
   @UseGuards(JwtAuthGuard)
   @Get('KnowledgeBase')
-  async GetKnowledge(@Req() req: any) {
-    const data = await this._InstagramService.getKnowledgeBase(req.user?.company_id);
-    return { Data: data };
+  async GetKnowledge(@Req() req: any, @Query() query: PaginationQueryInput & { tab?: string }) {
+    const result: any = await this._InstagramService.getKnowledgeBase(req.user?.company_id, query);
+    if (Array.isArray(result)) {
+      return { Data: result };
+    }
+    return {
+      Data: result.items,
+      Pagination: result.pagination,
+      Counts: result.counts,
+    };
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, ImpersonationBlockGuard)
   @Post('KnowledgeBase')
   async CreateKnowledge(@Body() data: any, @Req() req: any) {
     const result = await this._InstagramService.createKnowledgeItem(req.user?.company_id, data);
     return this.SendResponseData(result);
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, ImpersonationBlockGuard, RateLimitGuard)
+  @RateLimit(10, 300, 'company')
   @Post('KnowledgeBase/Upload')
   @UseInterceptors(FileInterceptor('file'))
   async UploadKnowledge(@UploadedFile() file: any, @Req() req: any) {
@@ -359,14 +423,14 @@ export class InstagramController extends AuthBaseController {
     return this.SendResponseData(result);
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, ImpersonationBlockGuard)
   @Delete('KnowledgeBase/:id')
   async DeleteKnowledge(@Param('id') id: string, @Req() req: any) {
     const result = await this._InstagramService.deleteKnowledgeItem(req.user?.company_id, id);
     return this.SendResponseData(result);
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, ImpersonationBlockGuard)
   @Put('KnowledgeBase/:id')
   async UpdateKnowledge(@Param('id') id: string, @Body() data: any, @Req() req: any) {
     const result = await this._InstagramService.updateKnowledgeItem(req.user?.company_id, id, data);
@@ -415,7 +479,7 @@ export class InstagramController extends AuthBaseController {
       await this._InstagramService.processIncomingComment(change.value, igBusinessId);
     }
   }
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, ClientAdminGuard)
   @Get('Prompt')
   async getPrompt(@Req() req: any) {
     const companyId = req.user.company_id;
@@ -423,7 +487,7 @@ export class InstagramController extends AuthBaseController {
     return { Data: result };
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, ClientAdminGuard, ImpersonationBlockGuard)
   @Post('Prompt')
   async updatePrompt(@Req() req: any, @Body() body: { prompt: string }) {
     const companyId = req.user.company_id;
@@ -438,7 +502,7 @@ export class InstagramController extends AuthBaseController {
     return await this._InstagramService.getPlaybook(companyId);
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, ImpersonationBlockGuard)
   @Post('Playbook')
   async updatePlaybook(@Req() req: any, @Body() body: { steps: any }) {
     const companyId = req.user.company_id;
@@ -447,16 +511,25 @@ export class InstagramController extends AuthBaseController {
 
   @UseGuards(JwtAuthGuard)
   @Get('CommentTriggers')
-  async getCommentTriggers(@Req() req: any) {
+  async getCommentTriggers(@Req() req: any, @Query() query: CommentTriggersQuery) {
     const companyId = req.user.company_id;
     const [result, limit] = await Promise.all([
-      this._InstagramService.getCommentTriggers(companyId),
+      this._InstagramService.getCommentTriggers(companyId, query),
       this._InstagramService.getCommentTriggerLimit(companyId),
     ]);
-    return { Success: true, Data: result, Limit: limit };
+    if (Array.isArray(result)) {
+      return { Success: true, Data: result, Limit: limit };
+    }
+    return {
+      Success: true,
+      Data: result.items,
+      Limit: limit,
+      Pagination: result.pagination,
+      Summary: result.summary,
+    };
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, ImpersonationBlockGuard)
   @Post('CommentTriggers')
   async createCommentTrigger(@Req() req: any, @Body() body: any) {
     const companyId = req.user.company_id;
@@ -464,7 +537,7 @@ export class InstagramController extends AuthBaseController {
     return { Success: true, Data: result.Data };
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, ImpersonationBlockGuard)
   @Put('CommentTriggers/:id')
   async updateCommentTrigger(@Req() req: any, @Param('id') id: string, @Body() body: any) {
     const companyId = req.user.company_id;
@@ -472,7 +545,7 @@ export class InstagramController extends AuthBaseController {
     return { Success: true, Data: result.Data };
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, ImpersonationBlockGuard)
   @Delete('CommentTriggers/:id')
   async deleteCommentTrigger(@Req() req: any, @Param('id') id: string) {
     const companyId = req.user.company_id;
@@ -480,7 +553,7 @@ export class InstagramController extends AuthBaseController {
     return { Success: true };
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, ImpersonationBlockGuard)
   @Post('CommentTriggers/:id/toggle')
   async toggleCommentTrigger(@Req() req: any, @Param('id') id: string) {
     const companyId = req.user.company_id;
@@ -506,7 +579,7 @@ export class InstagramController extends AuthBaseController {
     return { Success: true, Data: result };
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, ImpersonationBlockGuard)
   @Post('Comments/:commentId/Reply')
   async replyToComment(@Req() req: any, @Param('commentId') commentId: string, @Body() body: { message: string }) {
     const companyId = req.user.company_id;
@@ -517,7 +590,7 @@ export class InstagramController extends AuthBaseController {
     return { Success: true, Data: result };
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, ImpersonationBlockGuard)
   @Post('Comments/:commentId/Hide')
   async hideComment(@Req() req: any, @Param('commentId') commentId: string, @Body() body: { hide?: boolean }) {
     const companyId = req.user.company_id;
@@ -526,7 +599,7 @@ export class InstagramController extends AuthBaseController {
     return { Success: true, Data: result };
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, ImpersonationBlockGuard)
   @Delete('Comments/:commentId')
   async deleteComment(@Req() req: any, @Param('commentId') commentId: string) {
     const companyId = req.user.company_id;

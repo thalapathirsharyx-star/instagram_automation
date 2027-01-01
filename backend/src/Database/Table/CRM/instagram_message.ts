@@ -4,6 +4,8 @@ import { instagram_lead } from './instagram_lead';
 import { company } from '../Admin/company';
 
 @Entity()
+@Index('idx_instagram_message_company_lead_created', ['company_id', 'lead_id', 'created_on'])
+@Index('idx_instagram_message_lead_dir_created', ['lead_id', 'direction', 'created_on'])
 export class instagram_message extends BaseTable {
   @Column({ type: 'uuid', nullable: true })
   @Index()

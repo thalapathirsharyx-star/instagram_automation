@@ -6,11 +6,12 @@ import { ErrorLogDeleteModel, ErrorLogLazyLoadModel } from '@Model/Admin/ErrorLo
 import { ResponseEnum } from '@Helper/Enum/ResponseEnum';
 import { UseGuards } from '@nestjs/common';
 import { AdminSubRoleGuard, SuperAdminRoles } from '@Service/Auth/AdminSubRoleGuard.service';
+import { TwoFactorEnforcedGuard } from '@Service/Auth/TwoFactorEnforcedGuard.service';
 import { JwtAuthGuard } from '@Service/Auth/JwtAuthGuard.service';
 
 @Controller({ path: "ErrorLog", version: '1' })
 @ApiTags("Error Log")
-@UseGuards(JwtAuthGuard, AdminSubRoleGuard)
+@UseGuards(JwtAuthGuard, TwoFactorEnforcedGuard, AdminSubRoleGuard)
 @SuperAdminRoles('Owner', 'Support', 'Security')
 export class ErrorLogController extends JWTAuthController {
 

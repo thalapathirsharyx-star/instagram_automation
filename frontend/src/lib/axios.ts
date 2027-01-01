@@ -27,4 +27,9 @@ api.interceptors.response.use(
   }
 );
 
+export const isRequestCanceled = (err: unknown): boolean => {
+  const e = err as { code?: string; name?: string };
+  return e?.code === 'ERR_CANCELED' || e?.name === 'CanceledError' || e?.name === 'AbortError';
+};
+
 export default api;

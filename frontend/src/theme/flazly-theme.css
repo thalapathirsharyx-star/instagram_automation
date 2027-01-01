@@ -202,30 +202,53 @@
   --fz-shadow-lg: 0 2px 4px rgb(0 0 0 / 0.4), 0 24px 48px -16px rgb(0 0 0 / 0.6);
 }
 
-/* Signed-in panels (admin + client portal): indigo accent, Horizon-style
-   lavender page ground and floating card shadow. body:has() reaches toasts
-   and dialogs rendered outside .crm-layout; .crm-layout is the fallback. */
+/* Signed-in panels (admin + client portal): warm Hearthly/Traffo paper (#F4F1EA),
+   crisp white reading cards (#FFFFFF), obsidian ink (#0A0A0A), and butter-yellow
+   actions (#FDE351). body:has() reaches toasts and dialogs rendered outside .crm-layout. */
 body:has(.crm-layout),
 .crm-layout {
-  --fz-color-bg-page: #f3f7ff;
-  --fz-color-action-primary: #5635f0;
-  --fz-color-action-primary-hover: #4423c7;
-  --fz-color-action-primary-subtle: #f3f5ff;
-  --fz-color-link: #5635f0;
-  --fz-color-text-brand: #5635f0;
-  --fz-color-focus-ring: #6a50ff;
-  --fz-shadow-app-card: 0 18px 40px rgb(112 144 176 / 0.12);
-  --fz-shadow-primary: 0 10px 24px -10px rgb(79 47 224 / 0.55);
+  --fz-color-bg-page: #f4f1ea;
+  --fz-color-bg-surface: #ffffff;
+  --fz-color-bg-subtle: #ece8de;
+  --fz-color-bg-muted: #e4dfd3;
+  --fz-color-border: #e4dfd3;
+  --fz-color-border-strong: #d4cfc2;
+  --fz-color-text-primary: #0a0a0a;
+  --fz-color-text-secondary: #57564f;
+  --fz-color-text-muted: #6e6d65;
+  --fz-color-text-on-action: #0a0a0a;
+  --fz-color-action-primary: #fde351;
+  --fz-color-action-primary-hover: #f7d130;
+  --fz-color-action-primary-subtle: #fef8ce;
+  --fz-color-link: #0a0a0a;
+  --fz-color-text-brand: #0a0a0a;
+  --fz-color-accent-ai: #9a5b00;
+  --fz-color-accent-ai-subtle: #fef3c7;
+  --fz-color-focus-ring: #0a0a0a;
+  --fz-shadow-app-card: 0 1px 2px rgb(10 10 10 / 0.04), 0 12px 28px -14px rgb(10 10 10 / 0.12);
+  --fz-shadow-primary: inset 0 1px 0 rgb(255 255 255 / 0.72), 0 2px 0 #d8b020, 0 8px 18px -10px rgb(180 140 20 / 0.42);
 }
 
 :root.dark body:has(.crm-layout),
 :root.dark .crm-layout {
-  --fz-color-action-primary: #594ae2;
-  --fz-color-action-primary-hover: #4d3ccb;
-  --fz-color-action-primary-subtle: #22224f;
-  --fz-color-link: #a1a7ff;
-  --fz-color-text-brand: #a1a7ff;
-  --fz-color-focus-ring: #9296ff;
-  --fz-color-bg-page: #070b26;
-  --fz-shadow-app-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 18px 40px rgb(0 0 0 / 0.45);
+  --fz-color-bg-page: #0b0b0a;
+  --fz-color-bg-surface: #141412;
+  --fz-color-bg-subtle: #1d1c18;
+  --fz-color-bg-muted: #26251f;
+  --fz-color-border: #2a2922;
+  --fz-color-border-strong: #3c3a32;
+  --fz-color-text-primary: #f5f2ea;
+  --fz-color-text-secondary: #b8b4a9;
+  --fz-color-text-muted: #8c887d;
+  --fz-color-text-on-action: #0a0a0a;
+  --fz-color-action-primary: #fde351;
+  --fz-color-action-primary-hover: #f7d130;
+  --fz-color-action-primary-subtle: rgb(253 227 81 / 0.14);
+  --fz-color-link: #fde351;
+  --fz-color-text-brand: #fde351;
+  --fz-color-accent-ai: #fde351;
+  --fz-color-accent-ai-subtle: rgb(253 227 81 / 0.14);
+  --fz-color-focus-ring: #fde351;
+  --fz-shadow-app-card: 0 1px 2px rgb(0 0 0 / 0.45), 0 14px 32px rgb(0 0 0 / 0.45);
+  --fz-shadow-primary: inset 0 1px 0 rgb(255 255 255 / 0.65), 0 2px 0 #c9a115, 0 8px 18px -10px rgb(0 0 0 / 0.55);
 }

@@ -29,46 +29,31 @@ export class MailerService {
 
   private async Configuration() {
     let Email = await email_config.find();
-    if (Email.length == 0) {
+    if (Email.length === 0) {
+      const smtpUser = process.env.SMTP_USER;
+      const smtpPass = process.env.SMTP_PASS;
+      if (!smtpUser || !smtpPass) {
+        return { smtpTransport: null, Email: [] };
+      }
       const defaultMail = new email_config();
-      defaultMail.email_id = 'app.flazly@gmail.com';
-      defaultMail.password = this._EncryptionService.Encrypt('vurmpjilksigxjqs');
-      defaultMail.mailer_name = 'Flazly';
-      defaultMail.host = 'smtp.gmail.com';
-      defaultMail.created_by_id = "0";
+      defaultMail.email_id = smtpUser;
+      defaultMail.password = this._EncryptionService.Encrypt(smtpPass);
+      defaultMail.mailer_name = process.env.SMTP_NAME || 'Flazly';
+      defaultMail.host = process.env.SMTP_HOST || 'smtp.gmail.com';
+      defaultMail.created_by_id = '0';
       defaultMail.created_on = new Date();
       await defaultMail.save();
       Email = [defaultMail];
-      this.logger.log("Created default email config on-the-fly for app.flazly@gmail.com");
-    } else {
-      try {
-        let updated = false;
-        const decrypted = this._EncryptionService.Decrypt(Email[0].password);
-        if (decrypted === 'mockpassword' || decrypted === 'ainstrjtdtjjxcrp') {
-          Email[0].password = this._EncryptionService.Encrypt('vurmpjilksigxjqs');
-          updated = true;
-          this.logger.log("Updated email config password to real app password");
-        }
-        if (Email[0].email_id === 'flazly@gmail.com') {
-          Email[0].email_id = 'app.flazly@gmail.com';
-          updated = true;
-          this.logger.log("Updated email_id from flazly@gmail.com to app.flazly@gmail.com");
-        }
-        if (updated) {
-          await Email[0].save();
-        }
-      } catch (err) {
-        this.logger.error("Error checking/updating default email config:", err);
-      }
     }
-    var smtpTransport = nodemailer.createTransport({
+
+    const smtpTransport = nodemailer.createTransport({
       host: Email[0].host,
       auth: {
         user: Email[0].email_id,
-        pass: this._EncryptionService.Decrypt(Email[0].password)
-      }
+        pass: this._EncryptionService.Decrypt(Email[0].password),
+      },
     });
-    this.logger.log("Email configurated successfully");
+    this.logger.log('Email configured successfully');
     return { smtpTransport, Email };
   }
 

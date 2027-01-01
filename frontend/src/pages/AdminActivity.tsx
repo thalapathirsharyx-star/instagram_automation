@@ -1,109 +1,85 @@
-import React, { useState, useEffect } from 'react';
-import { Activity, UserPlus, CreditCard, Zap, Clock, AlertTriangle, ListFilter, Loader2 } from 'lucide-react';
-import api from '../lib/axios';
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  Activity,
+  AlertTriangle,
+  ArrowUpDown,
+  Clock,
+  CreditCard,
+  ListFilter,
+  Search,
+  UserPlus,
+  Zap,
+} from 'lucide-react';
+import { getAdminActivityFeed, type AdminActivityEvent } from '../api/admin.api';
+import { isRequestCanceled } from '../lib/axios';
+import { Pagination } from '../components/Pagination';
+import { RetryNotice } from '../components/RetryNotice';
+import { ListRowsSkeleton, MetricGridSkeleton } from '../components/Skeleton';
+import { useDebouncedValue } from '../hooks/useDebouncedValue';
+import type { PaginationMeta } from '../models/crm.models';
 
-interface ActivityItem {
-  id: string;
-  type: 'new_client' | 'plan_upgrade' | 'high_usage' | 'ai_limit' | 'message';
-  title: string;
-  description: string;
-  timestamp: string;
-  plan?: string;
-  color: string;
-  bgLight: string;
-  borderLight: string;
-  icon: React.ReactNode;
-}
+const DEFAULT_PAGINATION: PaginationMeta = {
+  page: 1,
+  limit: 10,
+  total: 0,
+  totalPages: 1,
+  hasNextPage: false,
+  hasPrevPage: false,
+};
 
 const AdminActivity: React.FC = () => {
-  const [activities, setActivities] = useState<ActivityItem[]>([]);
+  const [events, setEvents] = useState<AdminActivityEvent[]>([]);
+  const [pagination, setPagination] = useState<PaginationMeta>(DEFAULT_PAGINATION);
+  const [summary, setSummary] = useState({ newClientCount: 0, planUpgradeCount: 0, highUsageCount: 0 });
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
   const [filter, setFilter] = useState<string>('all');
-  const [currentPage, setCurrentPage] = useState(1);
-  const [itemsPerPage] = useState(10);
+  const [searchTerm, setSearchTerm] = useState('');
+  const debouncedSearch = useDebouncedValue(searchTerm, 300);
+  const [sortOrder, setSortOrder] = useState<'DESC' | 'ASC'>('DESC');
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
 
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [filter]);
-
-  useEffect(() => {
-    const fetchData = async () => {
+  const fetchActivity = useCallback(
+    async (signal?: AbortSignal) => {
       try {
-        const res = await api.get('/Company/Admin/All');
-        const clients = res.data || [];
-
-        const items: ActivityItem[] = [];
-
-        clients.forEach((client: any) => {
-          // Account creation
-          items.push({
-            id: `signup-${client.id}`,
-            type: 'new_client',
-            title: 'New Account Registered',
-            description: `${client.name} (${client.email}) signed up on the platform.`,
-            timestamp: client.created_on || new Date().toISOString(),
-            color: 'text-emerald-600',
-            bgLight: 'bg-emerald-50',
-            borderLight: 'border-emerald-200',
-            icon: <UserPlus size={16} />,
-          });
-
-          // Plan upgrades (paid plans)
-          if (client.plan && client.plan !== 'Free') {
-            items.push({
-              id: `upgrade-${client.id}`,
-              type: 'plan_upgrade',
-              title: `Upgraded to ${client.plan}`,
-              description: `${client.name} upgraded their subscription to the ${client.plan} plan.`,
-              timestamp: client.plan_expires_at ? new Date(new Date(client.plan_expires_at).getTime() - 30 * 24 * 60 * 60 * 1000).toISOString() : new Date().toISOString(),
-              plan: client.plan,
-              color: 'text-violet-600',
-              bgLight: 'bg-violet-50',
-              borderLight: 'border-violet-200',
-              icon: <CreditCard size={16} />,
-            });
-          }
-
-          // High usage warnings
-          const usage = client.monthly_ai_usage || 0;
-          let limit = 250;
-          if (client.plan === 'Pro') limit = 25000;
-          if (client.plan === 'Business') limit = 75000;
-          
-          if (usage > limit * 0.8) {
-            const isCritical = usage >= limit;
-            items.push({
-              id: `usage-${client.id}`,
-              type: 'high_usage',
-              title: isCritical ? 'AI Credit Limit Reached' : 'High AI Usage Alert',
-              description: `${client.name} has consumed ${usage.toLocaleString()} / ${limit.toLocaleString()} AI credits (${Math.round((usage/limit)*100)}%).`,
-              timestamp: new Date().toISOString(),
-              color: isCritical ? 'text-rose-600' : 'text-amber-600',
-              bgLight: isCritical ? 'bg-rose-50' : 'bg-amber-50',
-              borderLight: isCritical ? 'border-rose-200' : 'border-amber-200',
-              icon: isCritical ? <AlertTriangle size={16} /> : <Zap size={16} />,
-            });
-          }
-        });
-
-        // Sort by timestamp descending (most recent first)
-        items.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
-        setActivities(items);
+        setIsLoading(true);
+        setLoadError(null);
+        const res = await getAdminActivityFeed(
+          {
+            page,
+            limit,
+            type: filter,
+            search: debouncedSearch,
+            sortOrder,
+          },
+          signal,
+        );
+        setEvents(res?.Data || []);
+        setPagination(res?.Pagination ?? DEFAULT_PAGINATION);
+        if (res?.Summary) {
+          setSummary(res.Summary);
+        }
       } catch (err) {
-        console.error('Failed to fetch activity data:', err);
+        if (!isRequestCanceled(err)) {
+          console.error('Failed to fetch activity data:', err);
+          setLoadError('Unable to load platform activity events. Check your connection and retry.');
+        }
       } finally {
-        setIsLoading(false);
+        if (!signal?.aborted) {
+          setIsLoading(false);
+        }
       }
-    };
-    fetchData();
-  }, []);
-
-  const filteredActivities = filter === 'all' ? activities : activities.filter(a => a.type === filter);
-  const totalPages = Math.ceil(filteredActivities.length / itemsPerPage);
-  const paginatedActivities = filteredActivities.slice(
-    (currentPage - 1) * itemsPerPage,
-    currentPage * itemsPerPage
+    },
+    [page, limit, filter, debouncedSearch, sortOrder],
   );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetchActivity(controller.signal);
+    return () => controller.abort();
+  }, [fetchActivity]);
 
   const formatTime = (ts: string) => {
     try {
@@ -123,74 +99,104 @@ const AdminActivity: React.FC = () => {
     }
   };
 
-  // Each event already carries its tone as a colour; map it onto the shared tile tones.
-  const tileTone = (color: string) =>
-    color.includes('rose') ? 'is-stop' : color.includes('amber') ? 'is-warn' : color.includes('emerald') ? 'is-go' : '';
+  const renderEventIcon = (item: AdminActivityEvent) => {
+    if (item.type === 'new_client') return { tone: 'is-go', icon: <UserPlus size={16} /> };
+    if (item.type === 'plan_upgrade') return { tone: 'is-neutral', icon: <CreditCard size={16} /> };
+    if (item.severity === 'critical') return { tone: 'is-stop', icon: <AlertTriangle size={16} /> };
+    return { tone: 'is-warn', icon: <Zap size={16} /> };
+  };
 
   const filterButtons = [
     { key: 'all', label: 'All events' },
     { key: 'new_client', label: 'Signups' },
-    { key: 'plan_upgrade', label: 'Upgrades' },
+    { key: 'plan_upgrade', label: 'Plan changes' },
     { key: 'high_usage', label: 'Usage alerts' },
   ];
 
-  if (isLoading) {
-    return (
-      <div className="page">
-        <div className="surface empty">
-          <Loader2 size={22} className="animate-spin text-ink-faint" />
-          <p className="empty-body">Loading the activity log…</p>
-        </div>
-      </div>
-    );
-  }
-
-  const counts = {
-    new_client: activities.filter(a => a.type === 'new_client').length,
-    plan_upgrade: activities.filter(a => a.type === 'plan_upgrade').length,
-    high_usage: activities.filter(a => a.type === 'high_usage').length,
-  };
-
   return (
     <div className="page">
-      <div className="page-head">
+      <div className="page-head flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="page-title">Activity log</h1>
-          <p className="page-sub">Real-time audit trail of SaaS signups, upgrades, and API warnings.</p>
+          <p className="page-sub">Server-backed audit trail of workspace signups, subscription changes, and API warnings.</p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="field-icon w-full sm:w-64">
+            <Search size={15} />
+            <input
+              type="search"
+              placeholder="Search tenant or event"
+              aria-label="Search activity events"
+              value={searchTerm}
+              onChange={(e) => {
+                setSearchTerm(e.target.value);
+                setPage(1);
+              }}
+              className="field"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setSortOrder((prev) => (prev === 'DESC' ? 'ASC' : 'DESC'));
+              setPage(1);
+            }}
+            className="btn btn-sm"
+          >
+            <ArrowUpDown size={14} /> {sortOrder === 'DESC' ? 'Newest first' : 'Oldest first'}
+          </button>
         </div>
       </div>
 
+      {loadError && (
+        <RetryNotice
+          title="Could not load activity log"
+          message={loadError}
+          isRetrying={isLoading}
+          onRetry={() => void fetchActivity()}
+          className="mb-4"
+        />
+      )}
+
       <div className="stack">
-        <div className="metric-grid">
-          {[
-            { label: 'Signups', value: counts.new_client, icon: UserPlus, tone: 'tone-mint' },
-            { label: 'Plan upgrades', value: counts.plan_upgrade, icon: CreditCard, tone: 'tone-blue' },
-            { label: 'Usage alerts', value: counts.high_usage, icon: AlertTriangle, tone: 'tone-amber' },
-          ].map(({ label, value, icon: Icon, tone }) => (
-            <div key={label} className={`metric ${tone}`}>
-              <div className="metric-head">
-                <span className="metric-label">{label}</span>
-                <span className="icon-tile is-sm"><Icon size={16} /></span>
+        {isLoading && events.length === 0 ? (
+          <MetricGridSkeleton count={3} />
+        ) : (
+          <div className="metric-grid">
+            {[
+              { label: 'Signups', value: summary.newClientCount, icon: UserPlus, tone: 'tone-mint' },
+              { label: 'Plan changes', value: summary.planUpgradeCount, icon: CreditCard, tone: 'tone-blue' },
+              { label: 'Usage alerts', value: summary.highUsageCount, icon: AlertTriangle, tone: 'tone-amber' },
+            ].map(({ label, value, icon: Icon, tone }) => (
+              <div key={label} className={`metric ${tone}`}>
+                <div className="metric-head">
+                  <span className="metric-label">{label}</span>
+                  <span className="icon-tile is-sm"><Icon size={16} /></span>
+                </div>
+                <span className="metric-figure">{value.toLocaleString()}</span>
               </div>
-              <span className="metric-figure">{value}</span>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
 
         <section className="surface overflow-hidden">
-          <div className="surface-head flex-wrap">
+          <div className="surface-head flex-wrap gap-3">
             <h2>
               <span className="icon-tile is-sm"><Activity size={16} /></span>
               Events
-              <span className="chip">{filteredActivities.length}</span>
+              {!isLoading && <span className="chip tabular-nums">{pagination.total.toLocaleString()}</span>}
             </h2>
             <div className="segmented" role="group" aria-label="Filter events">
-              {filterButtons.map(btn => (
+              {filterButtons.map((btn) => (
                 <button
                   key={btn.key}
                   type="button"
                   aria-pressed={filter === btn.key}
-                  onClick={() => setFilter(btn.key)}
+                  onClick={() => {
+                    setFilter(btn.key);
+                    setPage(1);
+                  }}
                 >
                   {btn.label}
                 </button>
@@ -198,58 +204,56 @@ const AdminActivity: React.FC = () => {
             </div>
           </div>
 
-          {filteredActivities.length === 0 ? (
+          {isLoading ? (
+            <ListRowsSkeleton rows={Math.min(limit, 8)} />
+          ) : events.length === 0 ? (
             <div className="empty py-12">
               <span className="empty-mark"><ListFilter /></span>
               <p className="empty-title">No events</p>
-              <p className="empty-body">Nothing of this type has happened yet. Try another filter.</p>
+              <p className="empty-body">Nothing matching this filter has happened yet.</p>
             </div>
           ) : (
-            <>
-              <ul className="divide-y divide-hairline">
-                {paginatedActivities.map((item) => (
+            <ul className="divide-y divide-hairline">
+              {events.map((item, idx) => {
+                const { tone, icon } = renderEventIcon(item);
+                const sNo = (pagination.page - 1) * pagination.limit + idx + 1;
+                return (
                   <li key={item.id} className="flex items-start gap-4 px-5 py-4">
-                    <span className={`icon-tile ${tileTone(item.color)}`}>
-                      {item.icon}
-                    </span>
+                    <span className={`icon-tile ${tone}`}>{icon}</span>
                     <div className="min-w-0 flex-grow">
                       <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
-                        <p className="text-[15px] font-medium text-ink">{item.title}</p>
-                        <time dateTime={item.timestamp} className="flex shrink-0 items-center gap-1.5 text-[13px] text-ink-soft">
+                        <p className="flex items-center gap-2 text-[15px] font-medium text-ink">
+                          <span className="text-[12px] font-semibold tabular-nums text-ink-faint">#{sNo}</span>
+                          <span>{item.title}</span>
+                        </p>
+                        <time
+                          dateTime={item.timestamp}
+                          className="flex shrink-0 items-center gap-1.5 text-[13px] text-ink-soft"
+                        >
                           <Clock size={12} /> {formatTime(item.timestamp)}
                         </time>
                       </div>
                       <p className="mt-0.5 text-[14px] leading-relaxed text-ink-soft">{item.description}</p>
                     </div>
                   </li>
-                ))}
-              </ul>
-
-              {totalPages > 1 && (
-                <nav className="surface-foot" aria-label="Pagination">
-                  <p className="text-[13px] text-ink-soft">
-                    Showing <span className="font-medium text-ink">{((currentPage - 1) * itemsPerPage) + 1}</span>–<span className="font-medium text-ink">{Math.min(currentPage * itemsPerPage, filteredActivities.length)}</span> of <span className="font-medium text-ink">{filteredActivities.length}</span> events
-                  </p>
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
-                      disabled={currentPage === 1}
-                      className="btn btn-sm"
-                    >
-                      Previous
-                    </button>
-                    <button
-                      onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
-                      disabled={currentPage === totalPages}
-                      className="btn btn-sm"
-                    >
-                      Next
-                    </button>
-                  </div>
-                </nav>
-              )}
-            </>
+                );
+              })}
+            </ul>
           )}
+
+          <Pagination
+            page={pagination.page}
+            limit={pagination.limit}
+            total={pagination.total}
+            totalPages={pagination.totalPages}
+            disabled={isLoading}
+            itemLabel="events"
+            onPageChange={setPage}
+            onLimitChange={(nextLimit) => {
+              setLimit(nextLimit);
+              setPage(1);
+            }}
+          />
         </section>
       </div>
     </div>

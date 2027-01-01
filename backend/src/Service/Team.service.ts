@@ -4,26 +4,88 @@ import { user_role } from '@Database/Table/Admin/user_role';
 import { HashingService } from './Hashing.service';
 import { PLAN_LIMITS } from '@Config/PlanLimits';
 import { company as CompanyTable } from '@Database/Table/Admin/company';
+import {
+  buildPaginationMeta,
+  parsePaginationQuery,
+  type PaginationQueryInput,
+} from '@Helper/Pagination.helper';
+
+export interface TeamListQuery extends PaginationQueryInput {
+  role?: string;
+}
 
 @Injectable()
 export class TeamService {
   constructor(private _HashingService: HashingService) {}
 
-  async getTeamMembers(companyId: string) {
-    const members = await user.find({
-      where: { company_id: companyId },
-      relations: ['user_role'],
+  async getTeamMembers(companyId: string, query?: TeamListQuery) {
+    const parsed = parsePaginationQuery(query, {
+      defaultLimit: 10,
+      maxLimit: 100,
+      allowedSortFields: ['created_on', 'first_name', 'email'] as const,
+      defaultSortBy: 'created_on',
+      defaultSortOrder: 'DESC',
     });
 
-    return members.map(m => ({
+    const qb = user.createQueryBuilder('u')
+      .leftJoinAndSelect('u.user_role', 'ur')
+      .select([
+        'u.id',
+        'u.first_name',
+        'u.last_name',
+        'u.email',
+        'u.status',
+        'u.created_on',
+        'ur.id',
+        'ur.name',
+        'ur.code',
+      ])
+      .where('u.company_id = :companyId', { companyId });
+
+    if (query?.role && query.role !== 'all') {
+      qb.andWhere('ur.code = :roleCode', { roleCode: query.role });
+    }
+
+    if (parsed.search) {
+      qb.andWhere(
+        "(u.email ILIKE :q OR COALESCE(u.first_name, '') ILIKE :q OR COALESCE(u.last_name, '') ILIKE :q)",
+        { q: `%${parsed.search}%` },
+      );
+    }
+
+    const sortCol =
+      parsed.sortBy === 'email'
+        ? 'u.email'
+        : parsed.sortBy === 'first_name'
+          ? 'u.first_name'
+          : 'u.created_on';
+    qb.orderBy(sortCol, parsed.sortOrder);
+
+    const mapMember = (m: user) => ({
       id: m.id,
       first_name: m.first_name,
       last_name: m.last_name,
       email: m.email,
       status: m.status,
       created_on: m.created_on,
-      role: m.user_role?.name
-    }));
+      role: m.user_role?.name,
+    });
+
+    if (!parsed.isPaginated && !parsed.search && (!query?.role || query.role === 'all')) {
+      const members = await qb.getMany();
+      return members.map(mapMember);
+    }
+
+    const [[members, total], totalMembers] = await Promise.all([
+      qb.take(parsed.limit).skip(parsed.skip).getManyAndCount(),
+      user.count({ where: { company_id: companyId } }),
+    ]);
+
+    return {
+      items: members.map(mapMember),
+      pagination: buildPaginationMeta(parsed.page, parsed.limit, total),
+      summary: { totalMembers },
+    };
   }
 
   async addTeamMember(companyId: string, data: any) {
@@ -70,12 +132,21 @@ export class TeamService {
     return { id: newUser.id, email: newUser.email };
   }
 
-  async removeTeamMember(companyId: string, memberId: string) {
-    const member = await user.findOne({ where: { id: memberId, company_id: companyId } });
+  async removeTeamMember(companyId: string, memberId: string, actorUserId?: string) {
+    const member = await user.findOne({
+      where: { id: memberId, company_id: companyId },
+      relations: ['user_role']
+    });
     if (!member) {
       throw new BadRequestException("Team member not found or access denied");
     }
-    
+    if (actorUserId && member.id === actorUserId) {
+      throw new BadRequestException("You cannot remove your own account");
+    }
+    if (member.user_role?.code === 'CLIENT_ADMIN') {
+      throw new BadRequestException("Workspace owners cannot be removed");
+    }
+
     await user.remove(member);
     return { success: true };
   }

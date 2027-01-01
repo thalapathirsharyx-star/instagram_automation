@@ -3,6 +3,7 @@ import { BaseTable } from "../BaseTable";
 import { company } from "./company";
 
 @Entity()
+@Index('idx_invoice_company_created', ['company_id', 'created_on'])
 export class invoice extends BaseTable {
   @Column({ type: 'uuid' })
   @Index()

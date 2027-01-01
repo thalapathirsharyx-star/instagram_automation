@@ -45,17 +45,25 @@ export class ExceptionHelper implements ExceptionFilter {
         MessageText = exception.response;
       }
     }
-    await error_log.insert({
-      url: response.req.url,
-      ipaddress: response.req.ip,
-      message: MessageText,
-      created_by_id: response.req?.user?.["user_id"] ?? EmptyUuid,
-      created_by_name: response.req?.user?.["email"] ?? "No User",
-      created_on: new Date()
-    })
     const status = exception instanceof HttpException
       ? exception.getStatus()
       : 500;
-    response.status(status).json({ Type: ResponseEnum.Error, Message: MessageText });
+
+    if (status !== 429) {
+      await error_log.insert({
+        url: response.req.url,
+        ipaddress: response.req.ip,
+        message: String(MessageText || 'Unhandled error'),
+        created_by_id: response.req?.user?.["user_id"] ?? EmptyUuid,
+        created_by_name: response.req?.user?.["email"] ?? "No User",
+        created_on: new Date()
+      });
+    }
+
+    const clientMessage =
+      status >= 500 && process.env.NODE_ENV === 'production'
+        ? 'Internal server error'
+        : MessageText;
+    response.status(status).json({ Type: ResponseEnum.Error, Message: clientMessage });
   }
 }

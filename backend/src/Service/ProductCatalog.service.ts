@@ -1,13 +1,51 @@
 import { Injectable, BadRequestException } from '@nestjs/common';
 import { product as ProductTable } from '@Database/Table/CRM/product';
+import {
+  buildPaginationMeta,
+  parsePaginationQuery,
+  type PaginationQueryInput,
+} from '@Helper/Pagination.helper';
 
 @Injectable()
 export class ProductCatalogService {
-  async getProducts(companyId: string) {
-    return await ProductTable.find({
-      where: { company_id: companyId },
-      order: { created_on: 'DESC' }
+  async getProducts(companyId: string, query?: PaginationQueryInput) {
+    const parsed = parsePaginationQuery(query, {
+      defaultLimit: 20,
+      maxLimit: 100,
+      allowedSortFields: ['created_on', 'name', 'price'] as const,
+      defaultSortBy: 'created_on',
+      defaultSortOrder: 'DESC',
     });
+
+    if (!parsed.isPaginated && !parsed.search) {
+      return await ProductTable.find({
+        where: { company_id: companyId },
+        order: { created_on: 'DESC' }
+      });
+    }
+
+    const qb = ProductTable.createQueryBuilder('p')
+      .addSelect('p.created_on')
+      .where('p.company_id = :companyId', { companyId });
+
+    if (parsed.search) {
+      qb.andWhere(
+        "(p.name ILIKE :q OR COALESCE(p.sku, '') ILIKE :q OR COALESCE(p.description, '') ILIKE :q)",
+        { q: `%${parsed.search}%` },
+      );
+    }
+
+    const sortCol = parsed.sortBy === 'name' ? 'p.name' : parsed.sortBy === 'price' ? 'p.price' : 'p.created_on';
+    const [items, total] = await qb
+      .orderBy(sortCol, parsed.sortOrder)
+      .take(parsed.limit)
+      .skip(parsed.skip)
+      .getManyAndCount();
+
+    return {
+      items,
+      pagination: buildPaginationMeta(parsed.page, parsed.limit, total),
+    };
   }
 
   async addProduct(companyId: string, data: any) {

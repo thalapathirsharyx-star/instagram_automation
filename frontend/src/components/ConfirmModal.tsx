@@ -10,6 +10,8 @@ interface ConfirmModalProps {
   cancelText?: string;
   type?: 'danger' | 'warning' | 'primary';
   isLoading?: boolean;
+  confirmDisabled?: boolean;
+  children?: React.ReactNode;
   onConfirm: () => void | Promise<void>;
   onCancel: () => void;
 }
@@ -27,6 +29,8 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
   cancelText = 'Cancel',
   type = 'danger',
   isLoading = false,
+  confirmDisabled = false,
+  children,
   onConfirm,
   onCancel,
 }) => {
@@ -88,6 +92,8 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
               )}
             </div>
 
+            {children && <div className="px-6 pb-2">{children}</div>}
+
             <div className="modal-foot mt-3">
               <button ref={cancelRef} type="button" onClick={onCancel} disabled={isLoading} className="btn">
                 {cancelText}
@@ -96,7 +102,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
                 ref={confirmRef}
                 type="button"
                 onClick={onConfirm}
-                disabled={isLoading}
+                disabled={isLoading || confirmDisabled}
                 aria-busy={isLoading || undefined}
                 className={confirmClass}
               >

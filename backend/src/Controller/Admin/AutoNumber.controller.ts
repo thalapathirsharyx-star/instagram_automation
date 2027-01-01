@@ -1,12 +1,16 @@
-import { Controller, Get, Param } from '@nestjs/common';
+import { Controller, Get, Param, UseGuards } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { JWTAuthController } from '@Controller/JWTAuth.controller';
 import { CommonService } from '@Service/Common.service';
 import { ModuleTypeEnum } from '@Helper/Enum/ModuleTypeEnum';
+import { JwtAuthGuard } from '@Service/Auth/JwtAuthGuard.service';
+import { AdminSubRoleGuard, SuperAdminRoles } from '@Service/Auth/AdminSubRoleGuard.service';
 
 
 @Controller({ path: "AutoNumber", version: '1' })
 @ApiTags("AutoNumber")
+@UseGuards(JwtAuthGuard, AdminSubRoleGuard)
+@SuperAdminRoles('Owner')
 export class AutoNumberController extends JWTAuthController {
 
   constructor(private _CommonService: CommonService) {

@@ -1,19 +1,42 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { Plus, Trash2, FileText, UploadCloud, Loader2, MessageSquareQuote, HelpCircle, File, BrainCircuit, X, Edit2 } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Plus, Trash2, FileText, UploadCloud, Loader2, MessageSquareQuote, HelpCircle, File, BrainCircuit, X, Edit2, Search } from 'lucide-react';
 import { CardGridSkeleton } from '../components/Skeleton';
-import { useNavigate } from 'react-router-dom';
-import api from '../lib/axios';
+import { Pagination } from '../components/Pagination';
+import { RetryNotice } from '../components/RetryNotice';
+import { useDebouncedValue } from '../hooks/useDebouncedValue';
+import api, { isRequestCanceled } from '../lib/axios';
 import { useToast } from '../context/ToastContext';
 import { ConfirmModal } from '../components/ConfirmModal';
+import type { PaginationMeta } from '../models/crm.models';
+
+const DEFAULT_PAGINATION: PaginationMeta = {
+  page: 1,
+  limit: 12,
+  total: 0,
+  totalPages: 1,
+  hasNextPage: false,
+  hasPrevPage: false,
+};
 
 const KnowledgeBase: React.FC = () => {
   const { toast } = useToast();
   const [items, setItems] = useState<any[]>([]);
+  const [pagination, setPagination] = useState<PaginationMeta>(DEFAULT_PAGINATION);
+  const [counts, setCounts] = useState<{ all: number; documents: number; faqs: number; facts: number }>({
+    all: 0,
+    documents: 0,
+    faqs: 0,
+    facts: 0,
+  });
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'all' | 'documents' | 'faqs' | 'facts'>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const debouncedSearch = useDebouncedValue(searchQuery, 300);
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(12);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
-  const navigate = useNavigate();
 
   // Modal States
   const [activeModal, setActiveModal] = useState<'none' | 'upload' | 'faq' | 'fact'>('none');
@@ -32,21 +55,46 @@ const KnowledgeBase: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isSaving, setIsSaving] = useState(false);
 
-  useEffect(() => {
-    fetchKnowledge();
-  }, []);
+  const fetchKnowledge = useCallback(
+    async (signal?: AbortSignal) => {
+      try {
+        setIsLoading(true);
+        setLoadError(null);
+        const res = await api.get('/Instagram/KnowledgeBase', {
+          params: {
+            page,
+            limit,
+            tab: activeTab,
+            ...(debouncedSearch.trim() ? { search: debouncedSearch.trim() } : {}),
+          },
+          signal,
+        });
+        setItems(res.data?.Data || []);
+        if (res.data?.Pagination) {
+          setPagination(res.data.Pagination);
+        }
+        if (res.data?.Counts) {
+          setCounts(res.data.Counts);
+        }
+      } catch (error) {
+        if (!isRequestCanceled(error)) {
+          console.error('Error fetching knowledge:', error);
+          setLoadError('Unable to load your Brain Base assets. Check your connection and retry.');
+        }
+      } finally {
+        if (!signal?.aborted) {
+          setIsLoading(false);
+        }
+      }
+    },
+    [page, limit, activeTab, debouncedSearch],
+  );
 
-  const fetchKnowledge = async () => {
-    try {
-      setIsLoading(true);
-      const res = await api.get('/Instagram/KnowledgeBase');
-      setItems(res.data.Data || []);
-    } catch (error) {
-      console.error('Error fetching knowledge:', error);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetchKnowledge(controller.signal);
+    return () => controller.abort();
+  }, [fetchKnowledge]);
 
   const handleDelete = async () => {
     if (!confirmDeleteId) return;
@@ -55,8 +103,8 @@ const KnowledgeBase: React.FC = () => {
       setIsDeleting(true);
       const res = await api.delete(`/Instagram/KnowledgeBase/${confirmDeleteId}`);
       if (res.data.Success) {
-        setItems(items.filter(item => item.id !== confirmDeleteId));
         toast.success('Knowledge item deleted from your Brain Base.');
+        void fetchKnowledge();
       } else {
         toast.error('Failed to delete: ' + (res.data.Message || 'An error occurred.'));
       }
@@ -201,19 +249,14 @@ const KnowledgeBase: React.FC = () => {
     return content;
   };
 
-  const filteredItems = items.filter(item => {
-    if (activeTab === 'all') return true;
-    if (activeTab === 'documents') return item.category === 'Document';
-    if (activeTab === 'faqs') return item.category === 'FAQ';
-    if (activeTab === 'facts') return item.category !== 'Document' && item.category !== 'FAQ';
-    return true;
-  });
+  const q = debouncedSearch.trim().toLowerCase();
+  const filteredItems = items;
 
   const tabs: { id: typeof activeTab; label: string; icon: React.ElementType; count: number }[] = [
-    { id: 'all', label: 'All assets', icon: BrainCircuit, count: items.length },
-    { id: 'documents', label: 'Documents', icon: File, count: items.filter(i => i.category === 'Document').length },
-    { id: 'faqs', label: 'FAQs', icon: MessageSquareQuote, count: items.filter(i => i.category === 'FAQ').length },
-    { id: 'facts', label: 'Facts', icon: FileText, count: items.filter(i => i.category !== 'Document' && i.category !== 'FAQ').length },
+    { id: 'all', label: 'All assets', icon: BrainCircuit, count: counts.all },
+    { id: 'documents', label: 'Documents', icon: File, count: counts.documents },
+    { id: 'faqs', label: 'FAQs', icon: MessageSquareQuote, count: counts.faqs },
+    { id: 'facts', label: 'Facts', icon: FileText, count: counts.facts },
   ];
 
   // Escape closes the editor, as it does every other dialog in the app.
@@ -252,19 +295,49 @@ const KnowledgeBase: React.FC = () => {
         </div>
       </div>
 
-      <div className="tabs mb-6" role="tablist" aria-label="Knowledge type">
-        {tabs.map(({ id, label, icon: Icon, count }) => (
-          <button
-            key={id}
-            role="tab"
-            aria-selected={activeTab === id}
-            onClick={() => setActiveTab(id)}
-          >
-            <Icon size={16} /> {label}
-            {!isLoading && <span className="chip px-1.5 py-0 text-[12px]">{count}</span>}
-          </button>
-        ))}
+      <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="tabs mb-0" role="tablist" aria-label="Knowledge type">
+          {tabs.map(({ id, label, icon: Icon, count }) => (
+            <button
+              key={id}
+              role="tab"
+              aria-selected={activeTab === id}
+              onClick={() => {
+                setActiveTab(id);
+                setPage(1);
+              }}
+            >
+              <Icon size={16} /> {label}
+              {!isLoading && <span className="chip px-1.5 py-0 text-[12px]">{count}</span>}
+            </button>
+          ))}
+        </div>
+
+        <div className="relative sm:w-64">
+          <Search size={15} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-faint" />
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setPage(1);
+            }}
+            placeholder="Filter Brain base…"
+            aria-label="Filter Brain base entries"
+            className="field pl-8"
+          />
+        </div>
       </div>
+
+      {loadError && (
+        <RetryNotice
+          title="Could not load Brain Base"
+          message={loadError}
+          isRetrying={isLoading}
+          onRetry={() => void fetchKnowledge()}
+          className="mb-4"
+        />
+      )}
 
       {isLoading ? (
         <CardGridSkeleton />
@@ -272,70 +345,98 @@ const KnowledgeBase: React.FC = () => {
         <div className="surface empty">
           <span className="empty-mark"><BrainCircuit /></span>
           <p className="empty-title">
-            {activeTab === 'all' ? 'No knowledge yet' : `No ${tabs.find(t => t.id === activeTab)?.label.toLowerCase()} yet`}
+            {q
+              ? 'Nothing matches that search'
+              : activeTab === 'all'
+                ? 'No knowledge yet'
+                : `No ${tabs.find(t => t.id === activeTab)?.label.toLowerCase()} yet`}
           </p>
           <p className="empty-body">
-            {activeTab === 'all' && "Your AI agent hasn't been trained yet. Upload PDFs, store FAQs, or write business facts."}
-            {activeTab === 'documents' && "You haven't uploaded any documents. Upload PDFs to let the AI learn your business instantly."}
-            {activeTab === 'faqs' && "You haven't added any FAQs. Define specific question and answer pairs for the AI to memorize."}
-            {activeTab === 'facts' && "You haven't added any business facts. Store pricing, policies, or general data here."}
+            {q && 'Try clearing your search filter or switching tabs.'}
+            {!q && activeTab === 'all' && "Your AI agent hasn't been trained yet. Upload PDFs, store FAQs, or write business facts."}
+            {!q && activeTab === 'documents' && "You haven't uploaded any documents. Upload PDFs to let the AI learn your business instantly."}
+            {!q && activeTab === 'faqs' && "You haven't added any FAQs. Define specific question and answer pairs for the AI to memorize."}
+            {!q && activeTab === 'facts' && "You haven't added any business facts. Store pricing, policies, or general data here."}
           </p>
-          <button
-            onClick={() => setActiveModal(activeTab === 'documents' ? 'upload' : activeTab === 'faqs' ? 'faq' : 'fact')}
-            className="btn btn-primary"
-          >
-            <Plus size={16} />
-            {activeTab === 'documents' ? 'Upload a document' : activeTab === 'faqs' ? 'Add an FAQ' : 'Add a fact'}
-          </button>
+          {q ? (
+            <button onClick={() => { setSearchQuery(''); setPage(1); }} className="btn btn-sm">Clear search</button>
+          ) : (
+            <button
+              onClick={() => setActiveModal(activeTab === 'documents' ? 'upload' : activeTab === 'faqs' ? 'faq' : 'fact')}
+              className="btn btn-primary"
+            >
+              <Plus size={16} />
+              {activeTab === 'documents' ? 'Upload a document' : activeTab === 'faqs' ? 'Add an FAQ' : 'Add a fact'}
+            </button>
+          )}
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
-          {filteredItems.map((item) => {
-            const isFaq = item.category === 'FAQ';
-            const isDoc = item.category === 'Document';
-            const Icon = isFaq ? MessageSquareQuote : isDoc ? File : FileText;
-            const title = isFaq ? formatFaqTitle(item.title) : item.title;
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {filteredItems.map((item) => {
+              const isFaq = item.category === 'FAQ';
+              const isDoc = item.category === 'Document';
+              const Icon = isFaq ? MessageSquareQuote : isDoc ? File : FileText;
+              const title = isFaq ? formatFaqTitle(item.title) : item.title;
 
-            return (
-              <article key={item.id} className="surface flex flex-col p-5">
-                <div className="mb-4 flex items-start justify-between gap-3">
-                  <span className={`icon-tile is-sm ${isFaq ? 'tone-peach' : isDoc ? 'tone-blue' : 'tone-lavender'}`}>
-                    <Icon size={16} />
-                  </span>
-                  <span className="chip">{item.category}</span>
-                </div>
-
-                <h3 className="mb-1.5 line-clamp-2 text-[15px] font-semibold text-ink">{title}</h3>
-                <p className="line-clamp-4 flex-grow text-[14px] leading-relaxed text-ink-soft">
-                  {isFaq ? formatFaqContent(item.content) : item.content}
-                </p>
-
-                <div className="mt-4 flex items-center justify-between border-t border-hairline pt-3">
-                  <span className="chip chip-dot chip-go">Trained</span>
-                  <div className="flex items-center gap-1">
-                    {!isDoc && (
-                      <button
-                        onClick={() => handleEditItem(item)}
-                        className="btn btn-ghost btn-icon btn-sm"
-                        aria-label={`Edit ${title}`}
-                        title="Edit"
-                      >
-                        <Edit2 size={15} />
-                      </button>
-                    )}
-                    <button
-                      onClick={() => setConfirmDeleteId(item.id)}
-                      className="btn btn-ghost btn-icon btn-sm is-danger"
-                      aria-label={`Delete ${title}`}
-                      title="Delete"
-                    >
-                      <Trash2 size={15} />
-                    </button>
+              return (
+                <article key={item.id} className="surface flex flex-col p-5 transition-colors hover:border-hairline-strong">
+                  <div className="mb-4 flex items-start justify-between gap-3">
+                    <span className={`icon-tile is-sm ${isFaq ? 'tone-peach' : isDoc ? 'tone-blue' : 'tone-lavender'}`}>
+                      <Icon size={16} />
+                    </span>
+                    <span className="chip">{item.category}</span>
                   </div>
-                </div>
-              </article>
-            );
-          })}
+
+                  <h3 className="mb-1.5 line-clamp-2 text-[15px] font-semibold text-ink">{title}</h3>
+                  <p className="line-clamp-4 flex-grow text-[14px] leading-relaxed text-ink-soft">
+                    {isFaq ? formatFaqContent(item.content) : item.content}
+                  </p>
+
+                  <div className="mt-4 flex items-center justify-between border-t border-hairline pt-3">
+                    <span className="chip chip-dot chip-go">Trained</span>
+                    <div className="flex items-center gap-1">
+                      {!isDoc && (
+                        <button
+                          onClick={() => handleEditItem(item)}
+                          className="btn btn-ghost btn-icon btn-sm"
+                          aria-label={`Edit ${title}`}
+                          title="Edit"
+                        >
+                          <Edit2 size={15} />
+                        </button>
+                      )}
+                      <button
+                        onClick={() => setConfirmDeleteId(item.id)}
+                        className="btn btn-ghost btn-icon btn-sm is-danger"
+                        aria-label={`Delete ${title}`}
+                        title="Delete"
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+
+          <section className="surface overflow-hidden">
+            <Pagination
+              page={pagination.page}
+              limit={pagination.limit}
+              total={pagination.total}
+              totalPages={pagination.totalPages}
+              pageSizeOptions={[12, 24, 48]}
+              disabled={isLoading}
+              itemLabel="assets"
+              onPageChange={setPage}
+              onLimitChange={(nextLimit) => {
+                setLimit(nextLimit);
+                setPage(1);
+              }}
+            />
+          </section>
         </div>
       )}
 

@@ -46,7 +46,6 @@ const Signup: React.FC = () => {
 
   const { login } = useAuth();
   const navigate = useNavigate();
-  const [showGoogleModal, setShowGoogleModal] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [isFacebookLoading, setIsFacebookLoading] = useState(false);
 
@@ -109,73 +108,36 @@ const Signup: React.FC = () => {
     }
   };
 
-  const handleGoogleSelect = async (email: string, name: string, googleAccessToken: string) => {
+  const handleGoogleSelect = async (googleAccessToken: string) => {
     setIsGoogleLoading(true);
     setMessage(null);
     try {
-      // Try to login via the dedicated GoogleLogin endpoint first
       const loginRes = await api.post('/Auth/GoogleLogin', { accessToken: googleAccessToken });
       if (loginRes.data.Type === 'S' || loginRes.data.Type === 'Success') {
-        const { api_token, user } = loginRes.data.result;
-        setMessage({ text: 'Logged in via Google!', type: 'success' });
+        const result = loginRes.data.result;
+        if (result?.status === 'pending_2fa') {
+          navigate('/login', { replace: true });
+          return;
+        }
+        const { api_token, user } = result;
+        setMessage({ text: 'Signed in via Google!', type: 'success' });
         setTimeout(() => {
           login(api_token, user);
           navigate('/dashboard', { replace: true });
-        }, 1200);
+        }, 800);
       } else {
-        throw new Error('User not found');
+        setMessage({ text: loginRes.data.Message || 'Google authentication failed.', type: 'error' });
       }
-    } catch (err: any) {
-      // If user is not found, register them!
-      try {
-        const registerRes = await api.post('/Auth/Register', {
-          first_name: name,
-          company_name: `${name}'s Company`,
-          email: email,
-          // Placeholder used only to provision the account; the server rejects it
-          // at the login form, so it cannot be used to sign in to this account.
-          password: 'GoogleUser123!!'
-        });
-
-        if (registerRes.data.Type === 'S' || registerRes.data.Type === 'Success') {
-          const { api_token, user } = registerRes.data.result;
-          setMessage({ text: 'Registered via Google! Welcome...', type: 'success' });
-          setTimeout(() => {
-            login(api_token, user);
-            navigate('/dashboard', { replace: true });
-          }, 1200);
-        } else {
-          setMessage({ text: 'Google registration failed', type: 'error' });
-        }
-      } catch (regErr: any) {
-        console.error('Google register fallback error:', regErr);
-        setMessage({ text: 'Authentication failed. Please try again or use standard login.', type: 'error' });
-      }
+    } catch (err: unknown) {
+      setMessage({ text: authErrorMessage(err, 'Google authentication failed. Please try again.'), type: 'error' });
     } finally {
       setIsGoogleLoading(false);
-      setShowGoogleModal(false);
     }
   };
 
   const handleGoogleSignIn = useGoogleLogin({
     onSuccess: async (tokenResponse) => {
-      setIsGoogleLoading(true);
-      try {
-        const profileRes = await api.get('https://www.googleapis.com/oauth2/v3/userinfo', {
-          headers: { Authorization: `Bearer ${tokenResponse.access_token}` }
-        });
-        const { email, name } = profileRes.data;
-        if (!email) {
-          setMessage({ text: 'Unable to retrieve email from Google.', type: 'error' });
-          return;
-        }
-        await handleGoogleSelect(email, name || 'Google User', tokenResponse.access_token);
-      } catch (err) {
-        console.error('Error fetching Google userinfo:', err);
-        setMessage({ text: 'Failed to retrieve profile information from Google.', type: 'error' });
-      } finally {
-        setIsGoogleLoading(false);
-      }
+      await handleGoogleSelect(tokenResponse.access_token);
     },
     onError: (error) => {
       console.error('Google login failed:', error);

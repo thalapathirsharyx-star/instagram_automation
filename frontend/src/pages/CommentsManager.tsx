@@ -10,10 +10,14 @@ import {
   Heart, 
   AlertCircle, 
   CornerDownRight,
+  Search,
   X
 } from 'lucide-react';
 import { useToast } from '../context/ToastContext';
 import PressMenu from '../components/PressMenu';
+import { RetryNotice } from '../components/RetryNotice';
+import { CommentsMediaSkeleton, CommentsFeedSkeleton } from '../components/Skeleton';
+import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import { 
   getInstagramSettings, 
   getInstagramMedia, 
@@ -37,7 +41,7 @@ const renderFormattedText = (text: string) => {
           href={part}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-0.5 text-purple-600 hover:text-purple-700 underline font-medium break-all"
+          className="inline-flex items-center gap-0.5 text-ink underline decoration-[#D8B020] decoration-2 underline-offset-2 hover:opacity-80 font-medium break-all"
           onClick={(e) => e.stopPropagation()}
         >
           <span>{part}</span>
@@ -82,6 +86,10 @@ const CommentsManager: React.FC = () => {
   const [commentToDelete, setCommentToDelete] = useState<InstagramCommentItem | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
+  const [commentFilter, setCommentFilter] = useState<'all' | 'visible' | 'hidden'>('all');
+  const [commentSearch, setCommentSearch] = useState('');
+  const debouncedCommentSearch = useDebouncedValue(commentSearch, 250);
+  const [settingsError, setSettingsError] = useState<string | null>(null);
   // Graph returns results in pages; keep the `after` cursors so the agent can reach
   // older posts and long comment threads rather than only the most recent page.
   const [mediaCursor, setMediaCursor] = useState<string | null>(null);
@@ -95,6 +103,7 @@ const CommentsManager: React.FC = () => {
 
   const checkConnectionAndLoad = async () => {
     setIsLoadingMedia(true);
+    setSettingsError(null);
     try {
       const settingsRes = await getInstagramSettings();
       if (settingsRes.Success && settingsRes.Data?.isConnected) {
@@ -110,7 +119,7 @@ const CommentsManager: React.FC = () => {
       }
     } catch (err: any) {
       console.error('Failed to load Instagram settings:', err);
-      setIsConnected(false);
+      setSettingsError('Unable to check Instagram connection status. Check your connection and retry.');
       setIsLoadingMedia(false);
     }
   };
@@ -142,6 +151,7 @@ const CommentsManager: React.FC = () => {
     setIsLoadingComments(true);
     setReplyTargetComment(null);
     setReplyText('');
+    setCommentFilter('all');
     try {
       const res = await getInstagramComments(media.id, 50);
       if (res.Success && res.Data?.data) {
@@ -277,6 +287,19 @@ const CommentsManager: React.FC = () => {
     }
   };
 
+  const filteredComments = comments.filter((c) => {
+    if (commentFilter === 'visible' && c.hidden) return false;
+    if (commentFilter === 'hidden' && !c.hidden) return false;
+    const q = debouncedCommentSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      String(c.text || '').toLowerCase().includes(q) ||
+      String(c.username || '').toLowerCase().includes(q)
+    );
+  });
+
+  const hiddenCount = comments.filter((c) => !!c.hidden).length;
+
   return (
     <div className="page">
       <div className="page-head">
@@ -305,7 +328,17 @@ const CommentsManager: React.FC = () => {
         </div>
       </div>
 
-      {isConnected === false && (
+      {settingsError && (
+        <RetryNotice
+          title="Could not verify Instagram connection"
+          message={settingsError}
+          isRetrying={isLoadingMedia}
+          onRetry={() => void checkConnectionAndLoad()}
+          className="mb-6"
+        />
+      )}
+
+      {!settingsError && isConnected === false && (
         <div className="notice notice-warn mb-6">
           <div className="flex items-start gap-3">
             <AlertCircle size={18} className="mt-0.5 shrink-0 text-signal-warn" />
@@ -335,17 +368,7 @@ const CommentsManager: React.FC = () => {
 
           <div className="premium-scroll flex-1 space-y-2 overflow-y-auto p-3">
             {isLoadingMedia ? (
-              <div className="space-y-2" aria-busy="true" aria-label="Loading posts">
-                {[1, 2, 3, 4].map(i => (
-                  <div key={i} className="flex animate-pulse gap-3 rounded-[10px] bg-porcelain p-3">
-                    <div className="h-16 w-16 shrink-0 rounded-[8px] bg-porcelain-deep"></div>
-                    <div className="flex-1 space-y-2 py-1">
-                      <div className="h-3 w-3/4 rounded bg-porcelain-deep"></div>
-                      <div className="h-3 w-1/2 rounded bg-porcelain-deep"></div>
-                    </div>
-                  </div>
-                ))}
-              </div>
+              <CommentsMediaSkeleton rows={5} />
             ) : mediaList.length === 0 ? (
               <div className="empty py-12">
                 <span className="empty-mark"><InstagramIcon size={22} /></span>
@@ -364,8 +387,8 @@ const CommentsManager: React.FC = () => {
                     aria-pressed={isSelected}
                     className={`flex w-full gap-3 rounded-xl border p-2.5 text-left transition-all duration-150 ${
                       isSelected
-                        ? 'border-purple-500 bg-purple-50/50 shadow-xs ring-1 ring-purple-500/20'
-                        : 'border-slate-200/80 hover:border-slate-300 hover:bg-slate-50/70'
+                        ? 'border-ink bg-viridian-tint/70 shadow-xs ring-1 ring-[#D8B020]/50 dark:border-[#FDE351] dark:bg-viridian-tint'
+                        : 'border-hairline bg-surface hover:border-hairline-strong hover:bg-porcelain'
                     }`}
                   >
                     <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-[8px] bg-porcelain-deep">
@@ -376,7 +399,7 @@ const CommentsManager: React.FC = () => {
                           <InstagramIcon size={22} />
                         </div>
                       )}
-                      <span className="absolute bottom-1 right-1 rounded bg-black/65 px-1 text-[11px] font-medium text-white">
+                      <span className="absolute bottom-1 right-1 rounded bg-[#0A0A0A]/80 px-1.5 py-0.5 text-[10px] font-bold text-[#FDE351]">
                         {item.media_type === 'VIDEO' ? 'Reel' : 'Post'}
                       </span>
                     </div>
@@ -417,71 +440,90 @@ const CommentsManager: React.FC = () => {
         </section>
 
         {/* Comment thread */}
-        <section className="surface flex min-h-[480px] flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs lg:col-span-7 lg:h-[calc(100dvh-240px)] lg:min-h-[560px]">
+        <section className="surface flex min-h-[480px] flex-col overflow-hidden lg:col-span-7 lg:h-[calc(100dvh-240px)] lg:min-h-[560px]">
           {selectedMedia ? (
-            <div className="flex items-center justify-between border-b border-slate-200/80 bg-slate-50/60 px-4 py-3 sm:px-5">
-              <div className="min-w-0 pr-3">
-                <div className="flex items-center gap-2">
-                  <span className="inline-flex items-center gap-1 rounded-md bg-purple-50 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-purple-700 border border-purple-200/50">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline bg-porcelain px-4 py-3 sm:px-5">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="chip chip-accent text-[11px] font-bold uppercase tracking-wider">
                     <InstagramIcon size={12} />
                     Selected Post
                   </span>
-                  <span className="text-[12px] font-medium text-slate-400">
+                  <span className="text-[12px] font-medium tabular-nums text-ink-soft">
                     {comments.length} comment{comments.length === 1 ? '' : 's'}
                   </span>
                 </div>
-                <p className="mt-1 truncate text-[14px] font-medium text-slate-800" title={selectedMedia.caption}>
+                <p className="mt-1 truncate text-[14px] font-medium text-ink" title={selectedMedia.caption}>
                   {selectedMedia.caption || `Post ID: ${selectedMedia.id}`}
                 </p>
               </div>
-              {selectedMedia.permalink && (
-                <a
-                  href={selectedMedia.permalink}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[12px] font-medium text-slate-600 shadow-2xs hover:bg-slate-50 hover:text-purple-600 hover:border-purple-200 transition-all shrink-0"
-                >
-                  <span>View on Instagram</span>
-                  <ExternalLink size={13} />
-                </a>
-              )}
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {comments.length > 0 && (
+                  <>
+                    <div className="field-icon w-full sm:w-44">
+                      <Search size={13} />
+                      <input
+                        type="search"
+                        value={commentSearch}
+                        onChange={(e) => setCommentSearch(e.target.value)}
+                        placeholder="Search comments…"
+                        aria-label="Search comments"
+                        className="field py-1 text-[12.5px]"
+                      />
+                    </div>
+                    <div className="segmented" role="group" aria-label="Filter comments">
+                    <button type="button" aria-pressed={commentFilter === 'all'} onClick={() => setCommentFilter('all')}>
+                      All <span className="count">{comments.length}</span>
+                    </button>
+                    <button type="button" aria-pressed={commentFilter === 'visible'} onClick={() => setCommentFilter('visible')}>
+                      Visible <span className="count">{comments.length - hiddenCount}</span>
+                    </button>
+                    <button type="button" aria-pressed={commentFilter === 'hidden'} onClick={() => setCommentFilter('hidden')}>
+                      Hidden <span className="count">{hiddenCount}</span>
+                    </button>
+                  </div>
+                  </>
+                )}
+                {selectedMedia.permalink && (
+                  <a
+                    href={selectedMedia.permalink}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn btn-sm shrink-0"
+                  >
+                    <span>View on Instagram</span>
+                    <ExternalLink size={13} />
+                  </a>
+                )}
+              </div>
             </div>
           ) : (
-            <div className="flex items-center border-b border-slate-200/80 bg-slate-50/60 px-4 py-3 sm:px-5">
-              <h2 className="text-[15px] font-semibold text-slate-800">Comments</h2>
+            <div className="flex items-center border-b border-hairline bg-porcelain px-4 py-3 sm:px-5">
+              <h2 className="text-[15px] font-semibold text-ink">Comments</h2>
             </div>
           )}
 
-          <div className="premium-scroll flex-1 space-y-3.5 overflow-y-auto p-4 sm:p-5 bg-slate-50/30">
+          <div className="chat-thread premium-scroll flex-1 space-y-3.5 overflow-y-auto p-4 sm:p-5">
             {isLoadingComments ? (
-              <div className="space-y-4 py-4" aria-busy="true" aria-label="Loading comments">
-                {[1, 2, 3].map(i => (
-                  <div key={i} className="animate-pulse space-y-2 rounded-2xl border border-slate-100 bg-white p-4">
-                    <div className="flex items-center gap-3">
-                      <div className="h-9 w-9 rounded-full bg-slate-200"></div>
-                      <div className="space-y-1.5 flex-1">
-                        <div className="h-3.5 w-1/4 rounded bg-slate-200"></div>
-                        <div className="h-3 w-1/6 rounded bg-slate-100"></div>
-                      </div>
-                    </div>
-                    <div className="h-4 w-3/4 rounded bg-slate-100 mt-2 sm:pl-[48px]"></div>
-                  </div>
-                ))}
-              </div>
+              <CommentsFeedSkeleton rows={4} />
             ) : !selectedMedia ? (
               <div className="empty h-full">
                 <span className="empty-mark"><MessageSquare /></span>
                 <p className="empty-title">Pick a post</p>
                 <p className="empty-body">Choose a post or reel to read, reply to, hide or delete its comments.</p>
               </div>
-            ) : comments.length === 0 ? (
+            ) : filteredComments.length === 0 ? (
               <div className="empty h-full">
                 <span className="empty-mark"><MessageSquare /></span>
-                <p className="empty-title">No comments yet</p>
-                <p className="empty-body">New comments on this post show up here.</p>
+                <p className="empty-title">{comments.length === 0 ? 'No comments yet' : 'No comments match this filter'}</p>
+                <p className="empty-body">
+                  {comments.length === 0
+                    ? 'New comments on this post show up here.'
+                    : 'Switch the visibility filter above to inspect other comments.'}
+                </p>
               </div>
             ) : (
-              comments.map(c => {
+              filteredComments.map(c => {
                 const isHidden = !!c.hidden;
                 const isTargetReply = replyTargetComment?.id === c.id;
                 // @username, or plain words when Meta returns a commenter without one.
@@ -515,33 +557,33 @@ const CommentsManager: React.FC = () => {
                     ]}
                   >
                   <article
-                    className={`group relative w-full rounded-2xl border transition-all duration-200 p-4 sm:p-4.5 ${
+                    className={`group relative w-full rounded-2xl border transition-all duration-150 p-4 ${
                       isTargetReply
-                        ? 'border-purple-400 bg-purple-50/30 ring-2 ring-purple-500/20 shadow-sm'
+                        ? 'border-ink bg-viridian-tint/40 ring-2 ring-[#FDE351] shadow-xs dark:border-[#FDE351]'
                         : isHidden
-                          ? 'border-dashed border-slate-300 bg-slate-50/70 opacity-80'
-                          : 'border-slate-200/90 bg-white hover:border-slate-300 hover:shadow-xs'
+                          ? 'border-dashed border-hairline-strong bg-porcelain opacity-85'
+                          : 'border-hairline bg-surface hover:border-hairline-strong'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex min-w-0 items-center gap-3">
-                        <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-tr from-purple-500/15 via-pink-500/15 to-amber-500/15 border border-purple-200/60 text-[13px] font-bold text-purple-700 shadow-2xs">
+                        <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0A0A0A] text-[#FDE351] border border-[#D8B020]/40 text-[13px] font-bold dark:bg-[#FDE351] dark:text-[#0A0A0A]">
                           {initial}
                         </div>
                         {/* Name and time stack, so a long handle truncates instead of
                             running under the action buttons on a phone. */}
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="font-semibold text-[14px] text-slate-900 tracking-tight truncate">
+                            <span className="font-semibold text-[14px] text-ink tracking-tight truncate">
                               {handle}
                             </span>
                             {isHidden && (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.2 text-[10px] font-semibold text-amber-700 border border-amber-200/60">
+                              <span className="chip chip-warn px-2 py-0 text-[11px]">
                                 Hidden
                               </span>
                             )}
                           </div>
-                          <span className="block text-[12px] font-normal text-slate-400 mt-0.5">
+                          <span className="block text-[12px] font-normal text-ink-faint mt-0.5">
                             {new Date(c.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · {new Date(c.timestamp).toLocaleDateString([], { month: 'short', day: 'numeric' })}
                           </span>
                         </div>
@@ -552,10 +594,10 @@ const CommentsManager: React.FC = () => {
                           onClick={() => setReplyTargetComment(isTargetReply ? null : c)}
                           aria-pressed={isTargetReply}
                           aria-label={`Reply to ${handle}`}
-                          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-all shadow-2xs ${
+                          className={`btn btn-sm rounded-full ${
                             isTargetReply
-                              ? 'bg-purple-600 text-white shadow-purple-500/20'
-                              : 'bg-slate-100 text-slate-700 hover:bg-purple-50 hover:text-purple-700 hover:border-purple-200 border border-transparent'
+                              ? 'border-[#0A0A0A] bg-[#0A0A0A] text-[#FDE351] dark:border-[#FDE351] dark:bg-[#FDE351] dark:text-[#0A0A0A]'
+                              : ''
                           }`}
                         >
                           <Send size={12} className={isTargetReply ? 'rotate-45' : ''} />
@@ -567,7 +609,7 @@ const CommentsManager: React.FC = () => {
                           aria-busy={actionLoadingId === c.id || undefined}
                           aria-label={isHidden ? `Unhide comment by ${handle}` : `Hide comment by ${handle}`}
                           title={isHidden ? 'Unhide comment' : 'Hide comment'}
-                          className="flex h-7 w-7 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors"
+                          className="btn btn-ghost btn-icon btn-sm"
                         >
                           {isHidden ? <Eye size={15} /> : <EyeOff size={15} />}
                         </button>
@@ -575,7 +617,7 @@ const CommentsManager: React.FC = () => {
                           onClick={() => setCommentToDelete(c)}
                           aria-label={`Delete comment by ${handle}`}
                           title="Delete comment"
-                          className="flex h-7 w-7 items-center justify-center rounded-full text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition-colors"
+                          className="btn btn-ghost btn-icon btn-sm is-danger"
                         >
                           <Trash2 size={15} />
                         </button>
@@ -583,31 +625,31 @@ const CommentsManager: React.FC = () => {
                     </div>
 
                     <p className={`mt-2.5 text-[14px] leading-relaxed break-words sm:pl-[48px] ${
-                      isHidden ? 'italic text-slate-400' : 'text-slate-700'
+                      isHidden ? 'italic text-ink-faint' : 'text-ink'
                     }`}>
                       {renderFormattedText(c.text)}
                     </p>
 
                     {c.replies?.data && c.replies.data.length > 0 && (
-                      <div className="mt-3.5 space-y-2 border-l-2 border-purple-200/80 pl-3.5 sm:ml-[48px]">
+                      <div className="mt-3.5 space-y-2 border-l-2 border-[#D8B020] pl-3.5 sm:ml-[48px]">
                         {c.replies.data.map(reply => (
                           <div
                             key={reply.id}
-                            className="rounded-xl border border-slate-200/70 bg-slate-50/80 p-3 shadow-2xs transition-colors hover:bg-slate-50"
+                            className="rounded-xl border border-hairline bg-porcelain p-3 transition-colors"
                           >
                             <div className="mb-1 flex items-center justify-between gap-2">
-                              <div className="flex items-center gap-1.5 text-[13px] font-semibold text-slate-800">
-                                <CornerDownRight size={13} className="text-purple-600 shrink-0" />
+                              <div className="flex items-center gap-1.5 text-[13px] font-semibold text-ink">
+                                <CornerDownRight size={13} className="text-[#9A5B00] dark:text-[#FDE351] shrink-0" />
                                 <span>@{reply.username || connectedAccount?.name || 'Reply'}</span>
-                                <span className="rounded bg-purple-100 px-1.5 py-0.2 text-[10px] font-semibold uppercase tracking-wider text-purple-700">
+                                <span className="rounded bg-[#0A0A0A] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#FDE351] dark:bg-[#FDE351] dark:text-[#0A0A0A]">
                                   Account
                                 </span>
                               </div>
-                              <span className="text-[11px] font-normal text-slate-400">
+                              <span className="text-[11px] font-normal text-ink-faint">
                                 {new Date(reply.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                               </span>
                             </div>
-                            <p className="pl-4 text-[13.5px] leading-relaxed text-slate-600 font-normal">
+                            <p className="pl-4 text-[13.5px] leading-relaxed text-ink-soft font-normal">
                               {renderFormattedText(reply.text)}
                             </p>
                           </div>
@@ -634,35 +676,35 @@ const CommentsManager: React.FC = () => {
           </div>
 
           {selectedMedia && (
-            <div className="border-t border-slate-200/80 bg-white/95 p-3.5 sm:p-4 backdrop-blur-sm shadow-[0_-4px_12px_rgba(0,0,0,0.03)]">
+            <div className="border-t border-hairline bg-surface p-3.5 sm:p-4">
               {replyTargetComment ? (
-                <div className="mb-2.5 flex items-center justify-between gap-3 rounded-xl border border-purple-200/80 bg-gradient-to-r from-purple-50/90 via-purple-50/50 to-white px-3.5 py-2 text-[13px] shadow-2xs">
+                <div className="mb-2.5 flex items-center justify-between gap-3 rounded-xl border border-hairline bg-viridian-tint/70 px-3.5 py-2 text-[13px]">
                   <div className="flex min-w-0 items-center gap-2">
-                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-purple-600 text-white shadow-2xs">
+                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#0A0A0A] text-[#FDE351] dark:bg-[#FDE351] dark:text-[#0A0A0A]">
                       <CornerDownRight size={11} />
                     </span>
-                    <span className="truncate text-slate-700 font-normal">
-                      Replying publicly to <strong className="font-semibold text-purple-700">@{replyTargetComment.username || 'user'}</strong>:
-                      <span className="ml-1 text-slate-500 italic">“{replyTargetComment.text.slice(0, 48)}{replyTargetComment.text.length > 48 ? '…' : ''}”</span>
+                    <span className="truncate text-ink font-normal">
+                      Replying publicly to <strong className="font-semibold text-ink">@{replyTargetComment.username || 'user'}</strong>:
+                      <span className="ml-1 text-ink-soft italic">“{replyTargetComment.text.slice(0, 48)}{replyTargetComment.text.length > 48 ? '…' : ''}”</span>
                     </span>
                   </div>
                   <button
                     onClick={() => setReplyTargetComment(null)}
-                    className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-slate-500 hover:bg-slate-200/60 hover:text-slate-800 transition-colors shrink-0"
+                    className="btn btn-ghost btn-sm shrink-0"
                   >
                     <X size={13} />
                     <span>Cancel</span>
                   </button>
                 </div>
               ) : (
-                <div className="mb-2.5 flex items-center justify-between gap-2 px-1 text-[12.5px] text-slate-500">
-                  <div className="flex items-center gap-1.5">
-                    <span className="flex h-2 w-2 rounded-full bg-purple-500"></span>
-                    <span>Click <strong>Reply</strong> on any comment above to answer publicly.</span>
+                <div className="mb-2.5 flex items-center justify-between gap-2 px-1 text-[12.5px] text-ink-soft">
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-2 w-2 rounded-full bg-[#D8B020] dark:bg-[#FDE351]"></span>
+                    <span>Click <strong className="text-ink">Reply</strong> on any comment above to answer publicly.</span>
                   </div>
-                  <div className="hidden sm:flex items-center gap-1 text-slate-400">
+                  <div className="hidden sm:flex items-center gap-1.5 text-ink-faint">
                     <span>Posting as</span>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700 border border-slate-200/60">
+                    <span className="chip px-2 py-0 text-[11px] font-semibold text-ink">
                       @{connectedAccount?.name || 'account'}
                     </span>
                   </div>
@@ -682,14 +724,14 @@ const CommentsManager: React.FC = () => {
                     }
                     aria-label="Public reply"
                     disabled={!replyTargetComment || isSubmittingReply}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-2.5 text-[14px] text-slate-800 placeholder:text-slate-400 transition-all duration-200 focus:border-purple-500 focus:bg-white focus:outline-none focus:ring-3 focus:ring-purple-500/15 disabled:cursor-not-allowed disabled:bg-slate-100/60 disabled:text-slate-400"
+                    className="field rounded-xl py-2.5 px-3.5"
                   />
                 </div>
                 <button
                   type="submit"
                   disabled={!replyTargetComment || !replyText.trim() || isSubmittingReply}
                   aria-busy={isSubmittingReply || undefined}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 px-4.5 py-2.5 text-[14px] font-semibold text-white shadow-sm transition-all duration-150 hover:from-purple-700 hover:to-indigo-700 hover:shadow active:scale-[0.98] disabled:cursor-not-allowed disabled:from-slate-200 disabled:to-slate-200 disabled:text-slate-400 disabled:shadow-none shrink-0"
+                  className="btn btn-primary btn-lg shrink-0"
                 >
                   {isSubmittingReply ? (
                     <RefreshCw size={14} className="animate-spin" />
@@ -706,20 +748,20 @@ const CommentsManager: React.FC = () => {
 
       {commentToDelete && (
         <div className="modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget && !isDeleting) setCommentToDelete(null); }}>
-          <div role="alertdialog" aria-modal="true" aria-labelledby="delete-comment-title" className="modal max-w-md rounded-2xl p-6 shadow-xl border border-slate-200">
+          <div role="alertdialog" aria-modal="true" aria-labelledby="delete-comment-title" className="modal max-w-md p-6">
             <div className="flex items-start gap-3.5">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rose-50 text-rose-600 border border-rose-200/60 shadow-2xs">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-signal-stop-tint text-signal-stop border border-hairline">
                 <Trash2 size={18} />
               </span>
               <div>
-                <h3 id="delete-comment-title" className="text-base font-semibold text-slate-900">Delete this comment?</h3>
-                <p className="mt-1 text-[14px] leading-relaxed text-slate-500">
-                  The comment by <strong className="font-semibold text-slate-800">@{commentToDelete.username}</strong> will be permanently removed from Instagram. This action cannot be undone.
+                <h3 id="delete-comment-title" className="text-base font-semibold text-ink">Delete this comment?</h3>
+                <p className="mt-1 text-[14px] leading-relaxed text-ink-soft">
+                  The comment by <strong className="font-semibold text-ink">@{commentToDelete.username}</strong> will be permanently removed from Instagram. This action cannot be undone.
                 </p>
               </div>
             </div>
             <div className="mt-4">
-              <blockquote className="line-clamp-3 rounded-xl border-l-3 border-rose-400 bg-slate-50 px-3.5 py-2.5 text-[13.5px] italic text-slate-600">
+              <blockquote className="line-clamp-3 rounded-xl border-l-3 border-signal-stop bg-porcelain px-3.5 py-2.5 text-[13.5px] italic text-ink-soft">
                 “{commentToDelete.text}”
               </blockquote>
             </div>

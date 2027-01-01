@@ -6,18 +6,84 @@ import { company as CompanyTable } from '@Database/Table/Admin/company';
 import { In } from 'typeorm';
 import axios from 'axios';
 import { GRAPH_VERSION } from './Instagram.service';
+import {
+  buildPaginationMeta,
+  parsePaginationQuery,
+  type PaginationQueryInput,
+} from '@Helper/Pagination.helper';
+
+export interface BroadcastListQuery extends PaginationQueryInput {
+  status?: string;
+}
 
 @Injectable()
 export class BroadcastService {
 
   /**
-   * List all broadcasts for a company
+   * List broadcasts for a company with optional server-side pagination, status filter, and search.
    */
-  async listBroadcasts(companyId: string) {
-    return await broadcast.find({
-      where: { company_id: companyId },
-      order: { created_on: 'DESC' }
+  async listBroadcasts(companyId: string, query?: BroadcastListQuery) {
+    const parsed = parsePaginationQuery(query, {
+      defaultLimit: 10,
+      maxLimit: 100,
+      allowedSortFields: ['created_on', 'name', 'sent_at'] as const,
+      defaultSortBy: 'created_on',
+      defaultSortOrder: 'DESC',
     });
+
+    if (!parsed.isPaginated && !parsed.search && (!query?.status || query.status === 'all')) {
+      return await broadcast.find({
+        where: { company_id: companyId },
+        order: { created_on: 'DESC' }
+      });
+    }
+
+    const qb = broadcast.createQueryBuilder('b')
+      .addSelect('b.created_on')
+      .where('b.company_id = :companyId', { companyId });
+
+    const statusFilter = String(query?.status || 'all').toLowerCase();
+    if (statusFilter !== 'all' && ['draft', 'scheduled', 'sending', 'completed', 'failed'].includes(statusFilter)) {
+      qb.andWhere('b.broadcast_status = :statusFilter', { statusFilter });
+    }
+
+    if (parsed.search) {
+      qb.andWhere('(b.name ILIKE :q OR b.message ILIKE :q)', { q: `%${parsed.search}%` });
+    }
+
+    const sortCol = parsed.sortBy === 'name' ? 'b.name' : parsed.sortBy === 'sent_at' ? 'b.sent_at' : 'b.created_on';
+    qb.orderBy(sortCol, parsed.sortOrder);
+
+    const summaryQb = broadcast.createQueryBuilder('b')
+      .select('COUNT(*)::int', 'total_all')
+      .addSelect("COUNT(*) FILTER (WHERE b.broadcast_status = 'draft')::int", 'draft_count')
+      .addSelect("COUNT(*) FILTER (WHERE b.broadcast_status = 'scheduled')::int", 'scheduled_count')
+      .addSelect("COUNT(*) FILTER (WHERE b.broadcast_status = 'completed')::int", 'completed_count')
+      .addSelect('COALESCE(SUM(b.sent_count), 0)::int', 'total_delivered')
+      .where('b.company_id = :companyId', { companyId });
+
+    const [[items, total], rawSummary] = await Promise.all([
+      qb.take(parsed.limit).skip(parsed.skip).getManyAndCount(),
+      summaryQb.getRawOne<{
+        total_all: number;
+        draft_count: number;
+        scheduled_count: number;
+        completed_count: number;
+        total_delivered: number;
+      }>(),
+    ]);
+
+    return {
+      items,
+      pagination: buildPaginationMeta(parsed.page, parsed.limit, total),
+      summary: {
+        totalCampaigns: Number(rawSummary?.total_all ?? 0),
+        draftCount: Number(rawSummary?.draft_count ?? 0),
+        scheduledCount: Number(rawSummary?.scheduled_count ?? 0),
+        completedCount: Number(rawSummary?.completed_count ?? 0),
+        totalDelivered: Number(rawSummary?.total_delivered ?? 0),
+      },
+    };
   }
 
   /**
@@ -94,16 +160,18 @@ export class BroadcastService {
       where.is_qualified = filters.is_qualified;
     }
 
-    const leads = await instagram_lead.find({ where });
-
-    // Further filter by tags if provided
-    if (filters?.tags?.length) {
-      return leads.filter(l =>
-        l.tags && filters.tags.some((t: string) => l.tags.includes(t))
-      ).length;
+    if (!filters?.tags?.length) {
+      return await instagram_lead.count({ where });
     }
 
-    return leads.length;
+    const leads = await instagram_lead.find({
+      where,
+      select: ['id', 'tags'],
+    });
+
+    return leads.filter(l =>
+      l.tags && filters.tags.some((t: string) => l.tags.includes(t))
+    ).length;
   }
 
   /**

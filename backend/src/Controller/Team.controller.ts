@@ -1,27 +1,41 @@
-import { Controller, Get, Post, Delete, Body, Param, UseGuards, Req } from '@nestjs/common';
+import { Controller, Get, Post, Delete, Body, Param, Query, UseGuards, Req } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { TeamService } from '@Service/Team.service';
+import { TeamService, type TeamListQuery } from '@Service/Team.service';
 import { JWTAuthController } from '@Controller/JWTAuth.controller';
 import { ResponseEnum } from '@Helper/Enum/ResponseEnum';
+import { JwtAuthGuard } from '@Service/Auth/JwtAuthGuard.service';
+import { ClientAdminGuard } from '@Service/Auth/ClientAdminGuard.service';
+import { ImpersonationBlockGuard } from '@Service/Auth/ImpersonationBlockGuard.service';
 
 @Controller({ path: "Team", version: '1' })
 @ApiTags("Team")
+@UseGuards(JwtAuthGuard, ClientAdminGuard)
 export class TeamController extends JWTAuthController {
   constructor(private _TeamService: TeamService) {
     super();
   }
 
   @Get('List')
-  async GetTeamMembers(@Req() req: any) {
+  async GetTeamMembers(@Req() req: any, @Query() query: TeamListQuery) {
     const user = req.user;
     if (!user || !user.company_id) {
       return this.SendResponse(ResponseEnum.Error, "No company associated with this account.");
     }
-    const data = await this._TeamService.getTeamMembers(user.company_id);
-    return { Type: ResponseEnum.Success, Success: true, Data: data };
+    const result: any = await this._TeamService.getTeamMembers(user.company_id, query);
+    if (Array.isArray(result)) {
+      return { Type: ResponseEnum.Success, Success: true, Data: result };
+    }
+    return {
+      Type: ResponseEnum.Success,
+      Success: true,
+      Data: result.items,
+      Pagination: result.pagination,
+      Summary: result.summary,
+    };
   }
 
   @Post('Add')
+  @UseGuards(JwtAuthGuard, ClientAdminGuard, ImpersonationBlockGuard)
   async AddTeamMember(@Body() body: any, @Req() req: any) {
     const user = req.user;
     if (!user || !user.company_id) {
@@ -37,6 +51,7 @@ export class TeamController extends JWTAuthController {
   }
 
   @Delete('Remove/:id')
+  @UseGuards(JwtAuthGuard, ClientAdminGuard, ImpersonationBlockGuard)
   async RemoveTeamMember(@Param('id') id: string, @Req() req: any) {
     const user = req.user;
     if (!user || !user.company_id) {
@@ -44,7 +59,7 @@ export class TeamController extends JWTAuthController {
     }
 
     try {
-      await this._TeamService.removeTeamMember(user.company_id, id);
+      await this._TeamService.removeTeamMember(user.company_id, id, user.user_id);
       return this.SendResponse(ResponseEnum.Success, "Team member removed successfully");
     } catch (e: any) {
       return this.SendResponse(ResponseEnum.Error, e.message);

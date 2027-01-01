@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { Key, Eye, EyeOff, Loader2, Sparkles, ShieldCheck, Zap, Server, Check, CheckCircle, XCircle } from 'lucide-react';
 import { getLLMKeys, updateLLMKeys } from '../api/admin.api';
 import { useToast } from '../context/ToastContext';
+import { DetailPageSkeleton } from '../components/Skeleton';
+import { RetryNotice } from '../components/RetryNotice';
 
 type ProviderId = 'openai' | 'gemini' | 'groq';
 
@@ -20,10 +22,11 @@ const LLMKeys: React.FC = () => {
     groq: false,
   });
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
-    fetchKeys();
+    void fetchKeys();
   }, []);
 
   const showToast = (type: 'success' | 'error', text: string) => {
@@ -34,12 +37,16 @@ const LLMKeys: React.FC = () => {
   const fetchKeys = async () => {
     try {
       setIsLoading(true);
+      setLoadError(null);
       const res = await getLLMKeys();
       if (res?.Data) {
         setKeys(res.Data);
+      } else {
+        setLoadError('Unable to load LLM provider configuration.');
       }
-    } catch (err: any) {
-      showToast('error', err?.response?.data?.Message || 'Failed to load LLM provider keys.');
+    } catch (err: unknown) {
+      const msg = (err as { response?: { data?: { Message?: string } } })?.response?.data?.Message;
+      setLoadError(msg || 'Failed to load LLM provider keys.');
     } finally {
       setIsLoading(false);
     }
@@ -68,12 +75,25 @@ const LLMKeys: React.FC = () => {
   };
 
   if (isLoading) {
+    return <DetailPageSkeleton withMetrics />;
+  }
+
+  if (loadError) {
     return (
       <div className="page">
-        <div className="surface empty">
-          <Loader2 size={22} className="animate-spin text-ink-faint" />
-          <p className="empty-body">Loading AI providers…</p>
+        <div className="page-head">
+          <div>
+            <h1 className="page-title">LLM providers</h1>
+            <p className="page-sub">
+              Manage the AI providers powering Flazly&apos;s automation, lead qualification, customer conversations, and autonomous AI agents.
+            </p>
+          </div>
         </div>
+        <RetryNotice
+          title="Could not load LLM provider settings"
+          message={loadError}
+          onRetry={() => void fetchKeys()}
+        />
       </div>
     );
   }

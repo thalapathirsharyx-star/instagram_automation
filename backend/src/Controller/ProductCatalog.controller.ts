@@ -1,8 +1,11 @@
-import { Controller, Get, Post, Delete, Body, Param, Req } from '@nestjs/common';
+import { Controller, Get, Post, Delete, Body, Param, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { ProductCatalogService } from '@Service/ProductCatalog.service';
+import type { PaginationQueryInput } from '@Helper/Pagination.helper';
 import { JWTAuthController } from '@Controller/JWTAuth.controller';
 import { ResponseEnum } from '@Helper/Enum/ResponseEnum';
+import { JwtAuthGuard } from '@Service/Auth/JwtAuthGuard.service';
+import { ImpersonationBlockGuard } from '@Service/Auth/ImpersonationBlockGuard.service';
 
 @Controller({ path: "ProductCatalog", version: '1' })
 @ApiTags("ProductCatalog")
@@ -13,16 +16,25 @@ export class ProductCatalogController extends JWTAuthController {
   }
 
   @Get('List')
-  async GetProducts(@Req() req: any) {
+  async GetProducts(@Req() req: any, @Query() query: PaginationQueryInput) {
     const user = req.user;
     if (!user || !user.company_id) {
       return this.SendResponse(ResponseEnum.Error, "No company associated with this account.");
     }
-    const data = await this._ProductCatalogService.getProducts(user.company_id);
-    return { Type: ResponseEnum.Success, Success: true, Data: data };
+    const result: any = await this._ProductCatalogService.getProducts(user.company_id, query);
+    if (Array.isArray(result)) {
+      return { Type: ResponseEnum.Success, Success: true, Data: result };
+    }
+    return {
+      Type: ResponseEnum.Success,
+      Success: true,
+      Data: result.items,
+      Pagination: result.pagination,
+    };
   }
 
   @Post('Add')
+  @UseGuards(JwtAuthGuard, ImpersonationBlockGuard)
   async AddProduct(@Body() body: any, @Req() req: any) {
     const user = req.user;
     if (!user || !user.company_id) {
@@ -38,6 +50,7 @@ export class ProductCatalogController extends JWTAuthController {
   }
 
   @Post('Update/:id')
+  @UseGuards(JwtAuthGuard, ImpersonationBlockGuard)
   async UpdateProduct(@Param('id') id: string, @Body() body: any, @Req() req: any) {
     const user = req.user;
     if (!user || !user.company_id) {
@@ -53,6 +66,7 @@ export class ProductCatalogController extends JWTAuthController {
   }
 
   @Delete('Delete/:id')
+  @UseGuards(JwtAuthGuard, ImpersonationBlockGuard)
   async DeleteProduct(@Param('id') id: string, @Req() req: any) {
     const user = req.user;
     if (!user || !user.company_id) {
@@ -68,6 +82,7 @@ export class ProductCatalogController extends JWTAuthController {
   }
 
   @Post('DecrementStock')
+  @UseGuards(JwtAuthGuard, ImpersonationBlockGuard)
   async DecrementStock(@Body() body: any, @Req() req: any) {
     const user = req.user;
     if (!user || !user.company_id) {

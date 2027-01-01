@@ -1,13 +1,17 @@
-import { Body, Controller, Delete, Get, Param, Post, Put } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, Put, UseGuards } from '@nestjs/common';
 import { CurrentUser } from '@Helper/Common.helper';
 import { ApiTags } from '@nestjs/swagger';
 import { CurrencyService } from '@Service/Admin/Currency.service';
 import { ResponseEnum } from '@Helper/Enum/ResponseEnum';
 import { CurrencyModel } from '@Model/Admin/Currency.model';
 import { JWTAuthController } from '@Controller/JWTAuth.controller';
+import { JwtAuthGuard } from '@Service/Auth/JwtAuthGuard.service';
+import { AdminSubRoleGuard, SuperAdminRoles } from '@Service/Auth/AdminSubRoleGuard.service';
 
 @Controller({ path: "Currency", version: '1' })
 @ApiTags("Currency")
+@UseGuards(JwtAuthGuard, AdminSubRoleGuard)
+@SuperAdminRoles('Owner')
 export class CurrencyController extends JWTAuthController {
 
   constructor(private _CurrencyService: CurrencyService) {

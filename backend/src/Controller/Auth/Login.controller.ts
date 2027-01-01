@@ -7,7 +7,17 @@ import { UserService } from '@Service/Admin/User.service';
 import { AuthService } from '@Service/Auth/Auth.service';
 import { AuthBaseController } from '@Controller/AuthBase.controller';
 import { JwtAuthGuard } from '@Service/Auth/JwtAuthGuard.service';
+import { RateLimitGuard, RateLimit } from '@Service/Auth/RateLimitGuard.service';
 import { CurrentUser } from '@Helper/Common.helper';
+
+function escapeHtml(value: string): string {
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 
 export class VerifyEmailModel {
   token: string;
@@ -37,12 +47,16 @@ export class LoginController extends AuthBaseController {
   }
 
   @Post('Login')
+  @UseGuards(RateLimitGuard)
+  @RateLimit(10, 60, 'ip')
   async UserLogin(@Body() UserLogin: UserLoginModel) {
     const result = await this._AuthService.ValidateUser(UserLogin.email, UserLogin.password);
     return { Type: ResponseEnum.Success, Message: 'Login Successfully', result };
   }
 
   @Post('GoogleLogin')
+  @UseGuards(RateLimitGuard)
+  @RateLimit(15, 60, 'ip')
   async GoogleLogin(@Body() data: { email?: string; accessToken?: string }) {
     // The email is NOT trusted — it is derived from the verified Google token.
     const result = await this._AuthService.GoogleLogin(data.accessToken);
@@ -50,30 +64,40 @@ export class LoginController extends AuthBaseController {
   }
 
   @Post('FacebookLogin')
+  @UseGuards(RateLimitGuard)
+  @RateLimit(15, 60, 'ip')
   async FacebookLogin(@Body() data: { accessToken: string }) {
     const result = await this._AuthService.FacebookLogin(data.accessToken);
     return { Type: ResponseEnum.Success, Message: 'Logged in via Facebook Successfully', result };
   }
 
   @Post('Register')
+  @UseGuards(RateLimitGuard)
+  @RateLimit(5, 300, 'ip')
   async Register(@Body() RegisterData: RegisterModel) {
     const result = await this._AuthService.Register(RegisterData);
     return { Type: ResponseEnum.Success, Message: 'Registered Successfully', result };
   }
 
   @Post('VerifyEmail')
+  @UseGuards(RateLimitGuard)
+  @RateLimit(15, 60, 'ip')
   async VerifyEmail(@Body() data: VerifyEmailModel) {
     const result = await this._AuthService.VerifyEmailToken(data.token);
     return { Type: ResponseEnum.Success, Message: 'Email verified successfully', result };
   }
 
   @Post('ResendVerification')
+  @UseGuards(RateLimitGuard)
+  @RateLimit(5, 300, 'ip')
   async ResendVerification(@Body() data: ResendVerificationModel) {
     const result = await this._AuthService.ResendVerificationEmail(data.email);
     return { Type: ResponseEnum.Success, Message: 'Verification email sent successfully', result };
   }
 
   @Get('Unsubscribe')
+  @UseGuards(RateLimitGuard)
+  @RateLimit(15, 60, 'ip')
   async UnsubscribeGet(@Query('email') email: string, @Res() res: any) {
     if (!email) {
       return res.status(400).send(`
@@ -101,7 +125,7 @@ export class LoginController extends AuthBaseController {
           </div>
           <h1 style="font-size: 22px; font-weight: 600; margin-bottom: 8px;">Unsubscribed</h1>
           <p style="color: #a1a1aa; font-size: 14px; line-height: 1.6; margin-bottom: 20px;">
-            <strong>${result.email}</strong> has been removed from all marketing and promotional communications.
+            <strong>${escapeHtml(result.email)}</strong> has been removed from all marketing and promotional communications.
           </p>
           <p style="color: #71717a; font-size: 12px; line-height: 1.5;">
             Transactional emails regarding account security, password resets, and critical billing notifications will still be delivered.
@@ -113,12 +137,16 @@ export class LoginController extends AuthBaseController {
   }
 
   @Post('Unsubscribe')
+  @UseGuards(RateLimitGuard)
+  @RateLimit(15, 60, 'ip')
   async UnsubscribePost(@Body() data: { email: string }) {
     const result = await this._AuthService.UnsubscribeMarketing(data.email);
     return { Type: ResponseEnum.Success, Message: result.message, result };
   }
 
   @Post('ForgotPassword')
+  @UseGuards(RateLimitGuard)
+  @RateLimit(5, 300, 'ip')
   async ForgotPassword(@Body() ForgotPasswordData: ForgotPasswordModel) {
     const Result = await this._UserService.ForgotPassword(ForgotPasswordData.email);
     if (Result.status) {
@@ -130,6 +158,8 @@ export class LoginController extends AuthBaseController {
   }
 
   @Post('ResetPassword')
+  @UseGuards(RateLimitGuard)
+  @RateLimit(10, 300, 'ip')
   async ResetPassword(@Body() ResetPasswordData: ResetPasswordModel) {
     await this._UserService.ResetPassword(ResetPasswordData);
     return this.SendResponse(ResponseEnum.Success, "Password reseted successfully");
@@ -150,6 +180,8 @@ export class LoginController extends AuthBaseController {
   }
 
   @Post('2fa/confirm')
+  @UseGuards(RateLimitGuard)
+  @RateLimit(10, 300, 'ip')
   async Confirm2FA(@Body() data: Confirm2FaModel, @Ip() ip: string) {
     const result = await this._AuthService.Confirm2FA(data.temp_token, data.totp_code, ip);
     return { Type: ResponseEnum.Success, Message: '2FA confirmed successfully', result };
@@ -157,8 +189,8 @@ export class LoginController extends AuthBaseController {
 
   @Post('2fa/disable')
   @UseGuards(JwtAuthGuard)
-  async Disable2FA(@CurrentUser() UserId: string) {
-    const result = await this._AuthService.Disable2FA(UserId);
+  async Disable2FA(@CurrentUser() UserId: string, @Body() body: { password?: string; totp_code?: string }) {
+    const result = await this._AuthService.Disable2FA(UserId, body);
     return { Type: ResponseEnum.Success, Message: '2FA disabled successfully', result };
   }
 }

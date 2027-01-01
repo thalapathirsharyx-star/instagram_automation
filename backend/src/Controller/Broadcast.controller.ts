@@ -1,11 +1,13 @@
-import { Controller, Get, Post, Put, Delete, Body, Param, Req, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Put, Delete, Body, Param, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { BroadcastService } from '@Service/Broadcast.service';
+import { BroadcastService, type BroadcastListQuery } from '@Service/Broadcast.service';
 import { JWTAuthController } from '@Controller/JWTAuth.controller';
 import { ResponseEnum } from '@Helper/Enum/ResponseEnum';
 import { PLAN_LIMITS } from '@Config/PlanLimits';
 import { company as CompanyTable } from '@Database/Table/Admin/company';
 import { ImpersonationBlockGuard } from '@Service/Auth/ImpersonationBlockGuard.service';
+import { JwtAuthGuard } from '@Service/Auth/JwtAuthGuard.service';
+import { RateLimitGuard, RateLimit } from '@Service/Auth/RateLimitGuard.service';
 
 @Controller({ path: "Broadcast", version: '1' })
 @ApiTags("Broadcast")
@@ -15,13 +17,22 @@ export class BroadcastController extends JWTAuthController {
   }
 
   @Get('List')
-  async ListBroadcasts(@Req() req: any) {
+  async ListBroadcasts(@Req() req: any, @Query() query: BroadcastListQuery) {
     const user = req.user;
     if (!user?.company_id) {
       return this.SendResponse(ResponseEnum.Error, "No company associated with this account.");
     }
-    const data = await this._BroadcastService.listBroadcasts(user.company_id);
-    return { Type: ResponseEnum.Success, Success: true, Data: data };
+    const result: any = await this._BroadcastService.listBroadcasts(user.company_id, query);
+    if (Array.isArray(result)) {
+      return { Type: ResponseEnum.Success, Success: true, Data: result };
+    }
+    return {
+      Type: ResponseEnum.Success,
+      Success: true,
+      Data: result.items,
+      Pagination: result.pagination,
+      Summary: result.summary,
+    };
   }
 
   @Get(':id')
@@ -98,7 +109,8 @@ export class BroadcastController extends JWTAuthController {
   }
 
   @Post('Send/:id')
-  @UseGuards(ImpersonationBlockGuard)
+  @UseGuards(JwtAuthGuard, ImpersonationBlockGuard, RateLimitGuard)
+  @RateLimit(5, 300, 'company')
   async SendBroadcast(@Param('id') id: string, @Req() req: any) {
     const user = req.user;
     if (!user?.company_id) {

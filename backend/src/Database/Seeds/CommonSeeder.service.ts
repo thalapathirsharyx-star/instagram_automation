@@ -1,4 +1,4 @@
-﻿import { DataSource } from 'typeorm';
+import { DataSource } from 'typeorm';
 import { user_role } from '../Table/Admin/user_role';
 import { user } from '../Table/Admin/user';
 import { currency } from '../Table/Admin/currency';
@@ -77,18 +77,24 @@ export class CommonSeederService {
   }
 
   UserSeed = async () => {
-    const existingUser = await user.findOne({ where: { email: 'admin@user.com' } });
+    const adminEmail = process.env.SEED_ADMIN_EMAIL || 'admin@user.com';
+    const adminPassword = process.env.SEED_ADMIN_PASSWORD;
+    const existingUser = await user.findOne({ where: { email: adminEmail } });
     if (!existingUser) {
+      if (!adminPassword) {
+        console.warn('[SEED] Skipping default Super Admin seed: SEED_ADMIN_PASSWORD is not set.');
+        return;
+      }
       const UserRoleData = await user_role.findOne({ where: { name: "Super Admin" } });
       if (UserRoleData) {
-        const hashedPassword = await this._HashingService.Hash('Login123!!');
+        const hashedPassword = await this._HashingService.Hash(adminPassword);
         await this._DataSource.manager.createQueryBuilder()
           .insert()
           .into(user)
           .values([
             {
               user_role_id: UserRoleData.id,
-              email: 'admin@user.com',
+              email: adminEmail,
               password: hashedPassword,
               super_admin_sub_role: 'Owner',
               created_by_id: "0",
@@ -175,6 +181,11 @@ export class CommonSeederService {
   }
 
   async EmailConfigSeed() {
+    const smtpUser = process.env.SMTP_USER;
+    const smtpPass = process.env.SMTP_PASS;
+    if (!smtpUser || !smtpPass) {
+      return;
+    }
     const existingConfig = await email_config.findOne({ where: {} });
     if (!existingConfig) {
       await this._DataSource.manager.createQueryBuilder()
@@ -182,10 +193,10 @@ export class CommonSeederService {
         .into(email_config)
         .values([
           {
-            email_id: 'flazly@gmail.com',
-            password: this._EncryptionService.Encrypt('ainstrjtdtjjxcrp'),
-            mailer_name: 'Flazly',
-            host: 'smtp.gmail.com',
+            email_id: smtpUser,
+            password: this._EncryptionService.Encrypt(smtpPass),
+            mailer_name: process.env.SMTP_NAME || 'Flazly',
+            host: process.env.SMTP_HOST || 'smtp.gmail.com',
             created_by_id: "0",
             created_on: new Date()
           }

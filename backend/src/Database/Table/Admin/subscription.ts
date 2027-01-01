@@ -3,6 +3,7 @@ import { BaseTable } from "../BaseTable";
 import { company } from "./company";
 
 @Entity()
+@Index('idx_subscription_status_period_end', ['subscription_status', 'current_period_end'])
 export class subscription extends BaseTable {
   @Column({ type: 'uuid' })
   @Index()
@@ -28,5 +29,6 @@ export class subscription extends BaseTable {
   cancel_at_period_end: boolean;
 
   @Column({ type: 'varchar', nullable: true })
+  @Index('idx_subscription_provider_sub_id')
   payment_provider_subscription_id: string;
 }

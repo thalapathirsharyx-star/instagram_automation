@@ -1,4 +1,5 @@
 import { Injectable, Inject } from '@nestjs/common';
+import * as crypto from 'crypto';
 import { JwtService } from '@nestjs/jwt';
 import { company } from '@Database/Table/Admin/company';
 import { user } from '@Database/Table/Admin/user';
@@ -96,6 +97,35 @@ export class AuthService {
     } catch (err: any) {
       console.warn('[LOGIN LOCKOUT] Could not clear attempts:', err.message);
     }
+  }
+
+  /** Strips stored credentials/secrets before serializing a company into a JWT or API response. */
+  private sanitizeCompanyForSession(companyData: any) {
+    if (!companyData) return null;
+    const {
+      instagram_access_token: _ignoredToken,
+      instagram_app_secret: _ignoredSecret,
+      ...safeCompany
+    } = companyData;
+    return {
+      ...safeCompany,
+      instagram_connected: Boolean(companyData.instagram_business_id),
+    };
+  }
+
+  private buildSessionPayload(UserData: any, companyData: any, extra: Record<string, any> = {}) {
+    return {
+      email: UserData.email,
+      user_id: UserData.id,
+      user_role_id: UserData.user_role_id,
+      user_role_code: UserData.user_role?.code || 'CLIENT',
+      user_role_name: UserData.user_role?.name || 'Client',
+      company: this.sanitizeCompanyForSession(companyData),
+      company_id: companyData?.id,
+      super_admin_sub_role: UserData.super_admin_sub_role,
+      two_factor_enabled: UserData.two_factor_enabled,
+      ...extra,
+    };
   }
 
   /**
@@ -214,17 +244,7 @@ export class AuthService {
       await UserData.save();
     }
 
-    const payload = {
-      email: UserData.email,
-      user_id: UserData.id,
-      user_role_id: UserData.user_role_id,
-      user_role_code: UserData.user_role?.code || 'CLIENT',
-      user_role_name: UserData.user_role?.name || 'Client',
-      company: companyData,
-      company_id: companyData?.id,
-      super_admin_sub_role: UserData.super_admin_sub_role,
-      two_factor_enabled: UserData.two_factor_enabled
-    };
+    const payload = this.buildSessionPayload(UserData, companyData);
     const api_token = this._JwtService.sign(payload);
     return { api_token, user: payload };
   }
@@ -274,13 +294,73 @@ export class AuthService {
       throw err;
     }
 
-    const UserData = await user.findOne({
+    let UserData = await user.findOne({
       where: { email: email },
       relations: ['user_role', 'company']
     });
 
     if (!UserData) {
-      throw new Error('User not found');
+      // Auto-provision verified Google accounts inside GoogleLogin itself so public
+      // Register never needs a client-bundle placeholder password or auto-verify bypass.
+      let clientRole = await user_role.findOne({ where: { code: 'CLIENT_ADMIN' } });
+      if (!clientRole) {
+        clientRole = new user_role();
+        clientRole.name = 'Client Admin';
+        clientRole.code = 'CLIENT_ADMIN';
+        clientRole.created_by_id = '0';
+        clientRole.created_on = new Date();
+        await clientRole.save();
+      }
+
+      const defaultCountry = await country.findOne({ where: {} });
+      const defaultCurrency = await currency.findOne({ where: {} });
+
+      let displayName = email.split('@')[0] || 'Google User';
+      try {
+        const profileRes = await axios.get('https://www.googleapis.com/oauth2/v3/userinfo', {
+          headers: { Authorization: `Bearer ${accessToken}` }
+        });
+        if (profileRes.data?.name) {
+          displayName = String(profileRes.data.name).trim() || displayName;
+        }
+      } catch {
+        // Fallback to email prefix if userinfo fetch fails after tokeninfo succeeded.
+      }
+
+      const newCompany = new company();
+      newCompany.name = `${displayName}'s Workspace`;
+      newCompany.address = 'Default Address';
+      newCompany.email = email;
+      newCompany.postal_code = '000000';
+      newCompany.country_id = defaultCountry?.id;
+      newCompany.currency_id = defaultCurrency?.id;
+      newCompany.created_by_id = '0';
+      newCompany.created_on = new Date();
+      await newCompany.save();
+
+      const newUser = new user();
+      newUser.first_name = displayName;
+      newUser.email = email;
+      newUser.password = await this._HashingService.Hash(crypto.randomBytes(32).toString('hex'));
+      newUser.user_role_id = clientRole.id;
+      newUser.company_id = newCompany.id;
+      newUser.created_by_id = '0';
+      newUser.created_on = new Date();
+      newUser.is_verified = true;
+      newUser.status = true;
+      newUser.terms_accepted_at = new Date();
+      newUser.terms_version = '2026.1';
+      newUser.privacy_accepted_at = new Date();
+      newUser.privacy_version = '2026.1';
+      await newUser.save();
+
+      UserData = await user.findOne({
+        where: { id: newUser.id },
+        relations: ['user_role', 'company']
+      });
+      if (!UserData) {
+        throw new Error('Failed to initialize Google account');
+      }
     }
     if (UserData.status == false) {
       throw new Error('User suspended, contanct administration');
@@ -325,17 +405,7 @@ export class AuthService {
       await UserData.save();
     }
 
-    const payload = {
-      email: UserData.email,
-      user_id: UserData.id,
-      user_role_id: UserData.user_role_id,
-      user_role_code: UserData.user_role?.code || 'CLIENT',
-      user_role_name: UserData.user_role?.name || 'Client',
-      company: companyData,
-      company_id: companyData?.id,
-      super_admin_sub_role: UserData.super_admin_sub_role,
-      two_factor_enabled: UserData.two_factor_enabled
-    };
+    const payload = this.buildSessionPayload(UserData, companyData);
     const api_token = this._JwtService.sign(payload);
     return { api_token, user: payload };
   }
@@ -482,17 +552,10 @@ export class AuthService {
     // table" would hand this user another tenant's Instagram account and CRM data.
     const companyData = UserData.company || null;
 
-    const payload = {
-      email: UserData.email,
-      user_id: UserData.id,
-      user_role_id: UserData.user_role_id,
+    const payload = this.buildSessionPayload(UserData, companyData, {
       user_role_code: UserData.user_role?.code || 'CLIENT_ADMIN',
       user_role_name: UserData.user_role?.name || 'Client Admin',
-      company: companyData,
-      company_id: companyData?.id,
-      super_admin_sub_role: UserData.super_admin_sub_role,
-      two_factor_enabled: UserData.two_factor_enabled
-    };
+    });
 
     const api_token = this._JwtService.sign(payload);
     return { api_token, user: payload };
@@ -512,6 +575,7 @@ export class AuthService {
     return {
       secret: secret.base32,
       qrCode: qrCodeUrl,
+      qrCodeUrl,
       recoveryCodes
     };
   }
@@ -579,6 +643,17 @@ export class AuthService {
     }
     if (UserData.status == false) {
       throw new Error('User suspended, contact administration');
+    }
+
+    const lockedFor = await this.getLockoutRemaining(`2fa:${UserData.email}`);
+    if (lockedFor > 0) {
+      throw new Error(
+        `Too many failed verification attempts. Try again in ${Math.ceil(lockedFor / 60)} minute(s).`
+      );
+    }
+
+    if (!UserData.two_factor_secret) {
+      throw new Error('Two-factor authentication is not configured.');
     }
 
     const decryptedSecret = this._EncryptionService.Decrypt(UserData.two_factor_secret);
@@ -650,27 +725,49 @@ export class AuthService {
       await UserData.save();
     }
 
-    const fullPayload = {
-      email: UserData.email,
-      user_id: UserData.id,
-      user_role_id: UserData.user_role_id,
-      user_role_code: UserData.user_role?.code || 'CLIENT',
-      user_role_name: UserData.user_role?.name || 'Client',
-      company: companyData,
-      company_id: companyData?.id,
-      super_admin_sub_role: UserData.super_admin_sub_role,
-      two_factor_enabled: UserData.two_factor_enabled
-    };
+    const fullPayload = this.buildSessionPayload(UserData, companyData);
 
     const api_token = this._JwtService.sign(fullPayload);
     return { api_token, user: fullPayload };
   }
 
-  async Disable2FA(userId: string) {
+  async Disable2FA(userId: string, verification?: { password?: string; totp_code?: string }) {
     const u = await user.findOne({ where: { id: userId }, relations: ['user_role'] });
     if (!u) {
       throw new Error('User not found');
     }
+
+    const suppliedCode = verification?.totp_code?.trim();
+    const suppliedPassword = verification?.password;
+
+    let verified = false;
+    if (suppliedCode && u.two_factor_secret) {
+      const decryptedSecret = this._EncryptionService.Decrypt(u.two_factor_secret);
+      verified = speakeasy.totp.verify({
+        secret: decryptedSecret,
+        encoding: 'base32',
+        token: suppliedCode,
+        window: 1,
+      });
+
+      if (!verified && Array.isArray(u.two_factor_recovery_codes)) {
+        for (const hashedCode of u.two_factor_recovery_codes) {
+          if (await this._HashingService.Compare(suppliedCode.toUpperCase(), hashedCode)) {
+            verified = true;
+            break;
+          }
+        }
+      }
+    }
+
+    if (!verified && suppliedPassword && suppliedPassword !== SOCIAL_PROVISIONING_PASSWORD) {
+      verified = await this._HashingService.Compare(suppliedPassword, u.password);
+    }
+
+    if (!verified) {
+      throw new Error('Valid 2FA verification code or account password is required to disable 2FA.');
+    }
+
     u.two_factor_enabled = false;
     u.two_factor_secret = null;
     u.two_factor_recovery_codes = null;
@@ -689,6 +786,9 @@ export class AuthService {
   async Register(data: RegisterModel): Promise<any> {
     if (data.terms_accepted === false || data.privacy_accepted === false) {
       throw new Error('You must accept the Terms of Service and Privacy Policy to create an account.');
+    }
+    if (data.password === SOCIAL_PROVISIONING_PASSWORD) {
+      throw new Error('Use Google Sign-In directly or choose a unique password.');
     }
 
     // 1. Check if user exists
@@ -733,7 +833,7 @@ export class AuthService {
     newUser.company_id = newCompany.id;
     newUser.created_by_id = '0';
     newUser.created_on = new Date();
-    newUser.is_verified = (data.password === 'GoogleUser123!!');
+    newUser.is_verified = false;
     newUser.terms_accepted_at = new Date();
     newUser.terms_version = data.terms_version || '2026.1';
     newUser.privacy_accepted_at = new Date();
@@ -744,30 +844,26 @@ export class AuthService {
     }
     await newUser.save();
 
-    if (!newUser.is_verified) {
-      // Sign a JWT token that expires in 24 hours
-      const verifyToken = this._JwtService.sign({ email: newUser.email, user_id: newUser.id }, { expiresIn: '24h' });
-      const verifyUrl = AppUrl(`verify-email?token=${verifyToken}`);
+    // Sign a JWT token that expires in 24 hours
+    const verifyToken = this._JwtService.sign({ email: newUser.email, user_id: newUser.id }, { expiresIn: '24h' });
+    const verifyUrl = AppUrl(`verify-email?token=${verifyToken}`);
 
-      // Print verification URL to console for easy development testing
-      console.log('\n--------------------------------------------');
-      console.log('✉️ NEW REGISTRATION VERIFICATION LINK:');
-      console.log(`Email: ${newUser.email}`);
-      console.log(`URL:   ${verifyUrl}`);
-      console.log('--------------------------------------------\n');
+    // Print verification URL to console for easy development testing
+    console.log('\n--------------------------------------------');
+    console.log('✉️ NEW REGISTRATION VERIFICATION LINK:');
+    console.log(`Email: ${newUser.email}`);
+    console.log(`URL:   ${verifyUrl}`);
+    console.log('--------------------------------------------\n');
 
-      this._EmailService.SendVerificationEmail(
-        newUser.email,
-        newUser.first_name || 'User',
-        verifyUrl
-      ).catch(err => {
-        console.error('Failed to send verification email via SMTP:', err);
-      });
+    this._EmailService.SendVerificationEmail(
+      newUser.email,
+      newUser.first_name || 'User',
+      verifyUrl
+    ).catch(err => {
+      console.error('Failed to send verification email via SMTP:', err);
+    });
 
-      return { status: 'pending_verification', message: 'Registration successful! Please check your email to verify your account.' };
-    }
-
-    return this.ValidateUser(data.email, data.password, true);
+    return { status: 'pending_verification', message: 'Registration successful! Please check your email to verify your account.' };
   }
 
   async Impersonate(adminUserId: string, companyId: string) {
@@ -805,7 +901,7 @@ export class AuthService {
       user_role_id: clientRole.id,
       user_role_code: 'CLIENT_ADMIN',
       user_role_name: 'Client Admin',
-      company: targetCompany,
+      company: this.sanitizeCompanyForSession(targetCompany),
       company_id: targetCompany.id,
       impersonator_id: adminUser.id,
       impersonation: true,

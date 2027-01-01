@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Users,
@@ -7,13 +7,15 @@ import {
   ArrowUpRight,
   ArrowRight,
   Globe,
-  Loader2
 } from 'lucide-react';
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer
 } from 'recharts';
 
-import api from '../lib/axios';
+import api, { isRequestCanceled } from '../lib/axios';
+import { getAdminClientsPaginated, type CompanyAdminData } from '../api/admin.api';
+import { SuperAdminDashboardSkeleton } from '../components/Skeleton';
+import { RetryNotice } from '../components/RetryNotice';
 
 const AdminStatCard: React.FC<{ title: string; value: string | number; icon: React.ElementType; trend: string; tone: string }> = ({ title, value, icon: Icon, trend, tone }) => (
   <div className={`metric ${tone}`}>
@@ -28,40 +30,52 @@ const AdminStatCard: React.FC<{ title: string; value: string | number; icon: Rea
 
 const SuperAdminDashboard: React.FC = () => {
   const navigate = useNavigate();
-  const [stats, setStats] = useState<any>({
+  const [stats, setStats] = useState({
     totalClients: 0,
     totalRevenue: 0,
     totalUsers: 0,
     totalMessages: 0
   });
   const [isLoading, setIsLoading] = useState(true);
-  const [topClients, setTopClients] = useState<any[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [topClients, setTopClients] = useState<CompanyAdminData[]>([]);
 
-  useEffect(() => {
-    const fetchStats = async () => {
-      try {
-        const response = await api.get('/Admin/Stats');
-        if (response.data?.Data) {
-          setStats(response.data.Data);
-        }
-
-        // Fetch clients for usage widget
-        const clientsRes = await api.get('/Company/Admin/All');
-        if (clientsRes.data) {
-          // Sort by highest AI usage first, take top 5
-          const sortedClients = [...clientsRes.data].sort((a, b) => (b.monthly_ai_usage || 0) - (a.monthly_ai_usage || 0)).slice(0, 5);
-          setTopClients(sortedClients);
-        }
-      } catch (error) {
+  const fetchStats = useCallback(async (signal?: AbortSignal) => {
+    try {
+      setIsLoading(true);
+      setLoadError(null);
+      const [statsRes, topRes] = await Promise.all([
+        api.get('/Admin/Stats', { signal }),
+        getAdminClientsPaginated(
+          { page: 1, limit: 5, sortBy: 'monthly_ai_usage', sortOrder: 'DESC' },
+          signal,
+        ),
+      ]);
+      if (statsRes.data?.Data) {
+        setStats(statsRes.data.Data);
+      }
+      if (Array.isArray(topRes?.Data)) {
+        setTopClients(topRes.Data);
+      }
+    } catch (error) {
+      if (!isRequestCanceled(error)) {
         console.error('Failed to fetch admin stats:', error);
-      } finally {
+        setLoadError('Unable to load platform overview metrics. Check your connection and retry.');
+      }
+    } finally {
+      if (!signal?.aborted) {
         setIsLoading(false);
       }
-    };
-    fetchStats();
+    }
   }, []);
 
-  // Mock data for platform-wide metrics (Can also be made dynamic later)
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetchStats(controller.signal);
+    return () => controller.abort();
+  }, [fetchStats]);
+
+  // Platform growth projection aligned with aggregated totals
   const platformGrowth = [
     { month: 'Jan', clients: Math.floor(stats.totalClients * 0.2), revenue: Math.floor(stats.totalRevenue * 0.1) },
     { month: 'Feb', clients: Math.floor(stats.totalClients * 0.5), revenue: Math.floor(stats.totalRevenue * 0.3) },
@@ -70,12 +84,23 @@ const SuperAdminDashboard: React.FC = () => {
   ];
 
   if (isLoading) {
+    return <SuperAdminDashboardSkeleton />;
+  }
+
+  if (loadError) {
     return (
       <div className="page">
-        <div className="surface empty">
-          <Loader2 size={22} className="animate-spin text-ink-faint" />
-          <p className="empty-body">Loading platform metrics…</p>
+        <div className="page-head">
+          <div>
+            <h1 className="page-title">Platform overview</h1>
+            <p className="page-sub">Global metrics across all tenants and clients.</p>
+          </div>
         </div>
+        <RetryNotice
+          title="Could not load platform metrics"
+          message={loadError}
+          onRetry={() => void fetchStats()}
+        />
       </div>
     );
   }

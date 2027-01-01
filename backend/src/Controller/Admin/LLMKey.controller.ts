@@ -3,6 +3,7 @@ import { ApiTags } from '@nestjs/swagger';
 import { JWTAuthController } from '@Controller/JWTAuth.controller';
 import { ResponseEnum } from '@Helper/Enum/ResponseEnum';
 import { AdminSubRoleGuard, SuperAdminRoles } from '@Service/Auth/AdminSubRoleGuard.service';
+import { TwoFactorEnforcedGuard } from '@Service/Auth/TwoFactorEnforcedGuard.service';
 import { JwtAuthGuard } from '@Service/Auth/JwtAuthGuard.service';
 import { SecurityAlertService } from '@Service/Auth/SecurityAlert.service';
 import { EncryptionService } from '@Service/Encryption.service';
@@ -51,7 +52,7 @@ export class LLMKeyController extends JWTAuthController {
   }
 
   @Get()
-  @UseGuards(JwtAuthGuard, AdminSubRoleGuard)
+  @UseGuards(JwtAuthGuard, TwoFactorEnforcedGuard, AdminSubRoleGuard)
   @SuperAdminRoles('Owner', 'Security')
   async GetKeys(@Req() req: any) {
     if (req.user?.user_role_code !== 'SUPER_ADMIN') {
@@ -78,7 +79,7 @@ export class LLMKeyController extends JWTAuthController {
   }
 
   @Patch('Update')
-  @UseGuards(JwtAuthGuard, AdminSubRoleGuard)
+  @UseGuards(JwtAuthGuard, TwoFactorEnforcedGuard, AdminSubRoleGuard)
   @SuperAdminRoles('Owner', 'Security')
   async UpdateKeys(@Body() body: { openai: string; gemini: string; groq: string; active_provider?: string; active_model?: string }, @Req() req: any) {
     if (req.user?.user_role_code !== 'SUPER_ADMIN') {

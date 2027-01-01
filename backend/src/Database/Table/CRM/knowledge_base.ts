@@ -3,6 +3,8 @@ import { BaseTable } from '../BaseTable';
 import { company } from '../Admin/company';
 
 @Entity()
+@Index('idx_knowledge_base_company_created', ['company_id', 'created_on'])
+@Index('idx_knowledge_base_company_category', ['company_id', 'category'])
 export class knowledge_base extends BaseTable {
   @Column({ type: 'uuid' })
   @Index()

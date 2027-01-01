@@ -13,12 +13,15 @@ export class CacheService {
     if (process.env.REDIS_ENABLE == "false") {
       return [];
     }
-    const Keys = await this.redisClient.keys(this.ProjectName + Key);
-    if (Keys.length > 0) {
-      const ResultData = await this.redisClient.mget(...Keys);
-      return ResultData.map((data) => JSON.parse(data));
-    }
-    else {
+    try {
+      const Keys = await this.redisClient.keys(this.ProjectName + Key);
+      if (Keys.length > 0) {
+        const ResultData = await this.redisClient.mget(...Keys);
+        return ResultData.map((data) => JSON.parse(data));
+      }
+      return [];
+    } catch (err: any) {
+      console.warn('[CACHE] Redis unavailable during Get, falling back to DB:', err.message);
       return [];
     }
   }
@@ -27,11 +30,15 @@ export class CacheService {
     if (process.env.REDIS_ENABLE == "false") {
       return;
     }
-    for (const Data of DataList) {
-      if (Data.Type == "E") {
-        return;
+    try {
+      for (const Data of DataList) {
+        if (Data.Type == "E") {
+          return;
+        }
+        await this.redisClient.set(`${this.ProjectName + Key}:${Data.id}`, JSON.stringify(Data));
       }
-      await this.redisClient.set(`${this.ProjectName + Key}:${Data.id}`, JSON.stringify(Data));
+    } catch (err: any) {
+      console.warn('[CACHE] Redis unavailable during Store, skipping:', err.message);
     }
   }
 
@@ -42,7 +49,11 @@ export class CacheService {
     if (DataList.Type == "E") {
       return;
     }
-    await this.redisClient.del(`${this.ProjectName + Key}`);
+    try {
+      await this.redisClient.del(`${this.ProjectName + Key}`);
+    } catch (err: any) {
+      console.warn('[CACHE] Redis unavailable during Remove, skipping:', err.message);
+    }
   }
 
 }

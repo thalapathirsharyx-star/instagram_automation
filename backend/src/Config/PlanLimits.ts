@@ -1,3 +1,19 @@
+export interface PaidPlanPricing {
+  plan: 'Pro' | 'Business';
+  amountInr: number;
+  amountPaise: number;
+}
+
+export const PAID_PLAN_PRICING_INR: Record<string, PaidPlanPricing> = {
+  Pro: { plan: 'Pro', amountInr: 2499, amountPaise: 249900 },
+  Business: { plan: 'Business', amountInr: 5999, amountPaise: 599900 },
+};
+
+export function getPaidPlanPricing(plan?: string): PaidPlanPricing | null {
+  if (!plan) return null;
+  return PAID_PLAN_PRICING_INR[plan] || null;
+}
+
 export interface PlanLimits {
   activeContactsLimit: number;
   instagramAccountsLimit: number;
@@ -61,3 +77,13 @@ export const PLAN_LIMITS: Record<string, PlanLimits> = {
     aiMessagesLimit: 250000,
   },
 };
+
+export const VALID_PLAN_NAMES = Object.keys(PLAN_LIMITS);
+
+export function isValidPlanName(plan?: string): boolean {
+  return Boolean(plan && Object.prototype.hasOwnProperty.call(PLAN_LIMITS, plan));
+}
+
+export function getPlanLimits(plan?: string): PlanLimits {
+  return (plan && PLAN_LIMITS[plan]) || PLAN_LIMITS.Free;
+}

@@ -15,108 +15,108 @@ import { Save, X, Plus, Play, Clock, HelpCircle, Activity, Zap } from 'lucide-re
 import { createPortal } from 'react-dom';
 
 const InputHandle = () => (
-  <Handle type="target" position={Position.Top} className="w-4 h-4 bg-slate-400 dark:bg-zinc-500 border-2 border-white dark:border-zinc-900" />
+  <Handle type="target" position={Position.Top} className="w-3.5 h-3.5 bg-[#6E6D65] border-2 border-surface" />
 );
-const OutputHandle = ({ colorClass = 'bg-purple-500' }: { colorClass?: string }) => (
-  <Handle type="source" position={Position.Bottom} className={`w-4 h-4 ${colorClass} border-2 border-white dark:border-zinc-900`} />
+const OutputHandle = ({ colorClass = 'bg-[#0A0A0A]' }: { colorClass?: string }) => (
+  <Handle type="source" position={Position.Bottom} className={`w-3.5 h-3.5 ${colorClass} border-2 border-surface`} />
 );
 
-const TriggerNode = ({ data, isConnectable }: any) => (
-  <div className="bg-white dark:bg-zinc-900 border-2 border-sky-400/50 rounded-xl shadow-lg w-72">
-    <div className="bg-sky-500/10 px-4 py-2 rounded-t-lg border-b border-sky-500/20 flex items-center gap-2">
-      <Play size={14} className="text-sky-500" />
-      <span className="text-xs font-medium text-sky-600 dark:text-sky-400">Trigger</span>
+const TriggerNode = ({ data }: any) => (
+  <div className="bg-surface border border-[#D8B020] rounded-2xl shadow-lg w-72 overflow-hidden">
+    <div className="bg-[#FEF8CE] dark:bg-[#29220E] px-4 py-2 border-b border-[#E4DFD3] dark:border-[#3C3A32] flex items-center gap-2">
+      <Play size={13} className="text-[#9A5B00] dark:text-[#FDE351]" />
+      <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#0A0A0A] dark:text-[#FDE351]">Trigger</span>
     </div>
-    <div className="p-4 flex flex-col gap-3">
-      <input 
-        className="w-full bg-transparent border-none focus:outline-none text-sm font-medium text-slate-800 dark:text-zinc-200 p-0"
+    <div className="p-4 flex flex-col gap-2.5">
+      <input
+        className="w-full bg-transparent border-none focus:outline-none text-sm font-semibold text-ink p-0"
         value={data.title}
         onChange={(e) => data.onChange(data.id, 'title', e.target.value)}
         placeholder="Trigger Name..."
       />
-      <input 
-        className="w-full bg-slate-50 dark:bg-zinc-950/50 border border-slate-200 dark:border-white/5 rounded-lg px-3 py-2 text-xs text-slate-700 dark:text-zinc-300 focus:outline-none focus:ring-1 focus:ring-sky-500/50"
+      <input
+        className="field text-xs py-1.5"
         value={data.value}
         onChange={(e) => data.onChange(data.id, 'value', e.target.value)}
         placeholder="Type keyword to match..."
       />
     </div>
-    <OutputHandle colorClass="bg-sky-500" />
+    <OutputHandle colorClass="bg-[#D8B020]" />
   </div>
 );
 
-const ActionNode = ({ data, isConnectable }: any) => (
-  <div className="bg-white dark:bg-zinc-900 border-2 border-purple-400/50 rounded-xl shadow-lg w-72">
+const ActionNode = ({ data }: any) => (
+  <div className="bg-surface border-2 border-[#0A0A0A] dark:border-[#FDE351] rounded-2xl shadow-lg w-72 overflow-hidden">
     <InputHandle />
-    <div className="bg-purple-500/10 px-4 py-2 rounded-t-lg border-b border-purple-500/20 flex items-center gap-2">
-      <Zap size={14} className="text-purple-500" />
-      <span className="text-xs font-medium text-purple-600 dark:text-purple-400">Action</span>
+    <div className="bg-[#0A0A0A] px-4 py-2 flex items-center gap-2">
+      <Zap size={13} className="text-[#FDE351]" />
+      <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#FDE351]">Action</span>
     </div>
-    <div className="p-4 flex flex-col gap-3">
-      <input 
-        className="w-full bg-transparent border-none focus:outline-none text-sm font-medium text-slate-800 dark:text-zinc-200 p-0"
+    <div className="p-4 flex flex-col gap-2.5">
+      <input
+        className="w-full bg-transparent border-none focus:outline-none text-sm font-semibold text-ink p-0"
         value={data.title}
         onChange={(e) => data.onChange(data.id, 'title', e.target.value)}
         placeholder="Action Name..."
       />
-      <textarea 
-        className="w-full bg-slate-50 dark:bg-zinc-950/50 border border-slate-200 dark:border-white/5 rounded-lg px-3 py-2 text-xs text-slate-700 dark:text-zinc-300 focus:outline-none focus:ring-1 focus:ring-purple-500/50 min-h-[60px]"
+      <textarea
+        className="field text-xs py-1.5 min-h-[60px]"
         value={data.value}
         onChange={(e) => data.onChange(data.id, 'value', e.target.value)}
         placeholder="What should the AI say or send?"
       />
     </div>
-    <OutputHandle colorClass="bg-purple-500" />
+    <OutputHandle colorClass="bg-[#0A0A0A] dark:bg-[#FDE351]" />
   </div>
 );
 
-const ConditionNode = ({ data, isConnectable }: any) => (
-  <div className="bg-white dark:bg-zinc-900 border-2 border-amber-400/50 rounded-xl shadow-lg w-72">
+const ConditionNode = ({ data }: any) => (
+  <div className="bg-surface border border-[#C2410C]/40 rounded-2xl shadow-lg w-72 overflow-hidden">
     <InputHandle />
-    <div className="bg-amber-500/10 px-4 py-2 rounded-t-lg border-b border-amber-500/20 flex items-center gap-2">
-      <HelpCircle size={14} className="text-amber-500" />
-      <span className="text-xs font-medium text-amber-600 dark:text-amber-400">Condition</span>
+    <div className="bg-[#FDEEE6] dark:bg-[#2D1B13] px-4 py-2 border-b border-hairline flex items-center gap-2">
+      <HelpCircle size={13} className="text-[#B93815] dark:text-[#FBA783]" />
+      <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#B93815] dark:text-[#FBA783]">Condition</span>
     </div>
-    <div className="p-4 flex flex-col gap-3">
-      <input 
-        className="w-full bg-transparent border-none focus:outline-none text-sm font-medium text-slate-800 dark:text-zinc-200 p-0"
+    <div className="p-4 flex flex-col gap-2.5">
+      <input
+        className="w-full bg-transparent border-none focus:outline-none text-sm font-semibold text-ink p-0"
         value={data.title}
         onChange={(e) => data.onChange(data.id, 'title', e.target.value)}
         placeholder="Condition Name..."
       />
-      <input 
-        className="w-full bg-slate-50 dark:bg-zinc-950/50 border border-slate-200 dark:border-white/5 rounded-lg px-3 py-2 text-xs text-slate-700 dark:text-zinc-300 focus:outline-none focus:ring-1 focus:ring-amber-500/50"
+      <input
+        className="field text-xs py-1.5"
         value={data.value}
         onChange={(e) => data.onChange(data.id, 'value', e.target.value)}
         placeholder="e.g. Check if business hours"
       />
     </div>
-    <OutputHandle colorClass="bg-amber-500" />
+    <OutputHandle colorClass="bg-[#C2410C]" />
   </div>
 );
 
-const DelayNode = ({ data, isConnectable }: any) => (
-  <div className="bg-white dark:bg-zinc-900 border-2 border-slate-400/50 rounded-xl shadow-lg w-72">
+const DelayNode = ({ data }: any) => (
+  <div className="bg-surface border border-hairline-strong rounded-2xl shadow-lg w-72 overflow-hidden">
     <InputHandle />
-    <div className="bg-slate-500/10 px-4 py-2 rounded-t-lg border-b border-slate-500/20 flex items-center gap-2">
-      <Clock size={14} className="text-slate-500" />
-      <span className="text-xs font-medium text-slate-600 dark:text-slate-400">Delay</span>
+    <div className="bg-porcelain-deep px-4 py-2 border-b border-hairline flex items-center gap-2">
+      <Clock size={13} className="text-ink-soft" />
+      <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-ink-soft">Delay</span>
     </div>
-    <div className="p-4 flex flex-col gap-3">
-      <input 
-        className="w-full bg-transparent border-none focus:outline-none text-sm font-medium text-slate-800 dark:text-zinc-200 p-0"
+    <div className="p-4 flex flex-col gap-2.5">
+      <input
+        className="w-full bg-transparent border-none focus:outline-none text-sm font-semibold text-ink p-0"
         value={data.title}
         onChange={(e) => data.onChange(data.id, 'title', e.target.value)}
         placeholder="Delay Name..."
       />
-      <input 
-        className="w-full bg-slate-50 dark:bg-zinc-950/50 border border-slate-200 dark:border-white/5 rounded-lg px-3 py-2 text-xs text-slate-700 dark:text-zinc-300 focus:outline-none focus:ring-1 focus:ring-slate-500/50"
+      <input
+        className="field text-xs py-1.5"
         value={data.value}
         onChange={(e) => data.onChange(data.id, 'value', e.target.value)}
         placeholder="e.g. 15 minutes, 2 hours"
       />
     </div>
-    <OutputHandle colorClass="bg-slate-500" />
+    <OutputHandle colorClass="bg-ink-faint" />
   </div>
 );
 
@@ -168,7 +168,7 @@ export default function PlaybookCanvas({ initialSteps, onClose, onSave }: Playbo
             source: initialSteps[index-1].id,
             target: step.id,
             animated: true,
-            style: { stroke: '#a855f7', strokeWidth: 2 }
+            style: { stroke: '#d8b020', strokeWidth: 2 }
           });
         }
       });
@@ -187,7 +187,7 @@ export default function PlaybookCanvas({ initialSteps, onClose, onSave }: Playbo
 
   const onNodesChange = useCallback((changes: NodeChange[]) => setNodes((nds) => applyNodeChanges(changes, nds)), []);
   const onEdgesChange = useCallback((changes: EdgeChange[]) => setEdges((eds) => applyEdgeChanges(changes, eds)), []);
-  const onConnect = useCallback((params: Connection | Edge) => setEdges((eds) => addEdge({ ...params, animated: true, style: { stroke: '#a855f7', strokeWidth: 2 } }, eds)), []);
+  const onConnect = useCallback((params: Connection | Edge) => setEdges((eds) => addEdge({ ...params, animated: true, style: { stroke: '#d8b020', strokeWidth: 2 } }, eds)), []);
 
   const addNode = (type: 'trigger' | 'action' | 'condition' | 'delay') => {
     const id = Date.now().toString();
@@ -211,7 +211,7 @@ export default function PlaybookCanvas({ initialSteps, onClose, onSave }: Playbo
         source: lastNode.id,
         target: id,
         animated: true,
-        style: { stroke: '#a855f7', strokeWidth: 2 }
+        style: { stroke: '#d8b020', strokeWidth: 2 }
       }]);
     }
   };
@@ -230,43 +230,46 @@ export default function PlaybookCanvas({ initialSteps, onClose, onSave }: Playbo
   };
 
   const content = (
-    <div className="fixed inset-0 z-[9999] flex flex-col bg-slate-100 dark:bg-[#0c0a10]">
-      <div className="h-16 bg-white dark:bg-zinc-900 border-b border-slate-200 dark:border-white/5 flex items-center justify-between px-6 shrink-0 shadow-sm relative z-10 w-full">
-        <div className="flex items-center gap-4">
-          <button onClick={onClose} className="p-2 hover:bg-slate-100 dark:hover:bg-white/5 rounded-full transition-colors cursor-pointer">
-            <X size={20} className="text-slate-500 dark:text-zinc-400" />
+    <div className="crm-layout fixed inset-0 z-[9999] flex flex-col bg-porcelain">
+      <div className="h-16 bg-surface border-b border-hairline flex items-center justify-between px-6 shrink-0 relative z-10 w-full">
+        <div className="flex items-center gap-3.5">
+          <button onClick={onClose} className="btn btn-ghost btn-icon btn-sm" aria-label="Close builder">
+            <X size={18} />
           </button>
           <div>
-            <h2 className="text-lg font-semibold text-slate-800 dark:text-zinc-100 flex items-center gap-2">
-              <Activity size={18} className="text-purple-500" /> Visual Playbook Builder
+            <h2 className="text-base font-bold text-ink flex items-center gap-2">
+              <span className="flex h-6 w-6 items-center justify-center rounded-md bg-[#0A0A0A] text-[#FDE351]">
+                <Activity size={13} />
+              </span>
+              Visual Playbook Builder
             </h2>
-            <p className="text-xs text-slate-500 dark:text-zinc-400">Drag & drop nodes to map your automation</p>
+            <p className="text-xs text-ink-soft">Drag and drop nodes to map your automation</p>
           </div>
         </div>
-        
-        <div className="flex items-center gap-4">
-          <div className="flex bg-slate-100 dark:bg-zinc-950 p-1 rounded-xl border border-slate-200 dark:border-white/5">
-            <button onClick={() => addNode('trigger')} className="px-3 py-1.5 text-xs font-semibold text-sky-600 dark:text-sky-400 hover:bg-white dark:hover:bg-white/5 rounded-lg transition-colors flex items-center gap-1">
+
+        <div className="flex items-center gap-3">
+          <div className="flex bg-porcelain-deep p-1 rounded-xl border border-hairline">
+            <button onClick={() => addNode('trigger')} className="btn btn-ghost btn-sm text-ink">
               <Plus size={14} /> Trigger
             </button>
-            <button onClick={() => addNode('condition')} className="px-3 py-1.5 text-xs font-semibold text-amber-600 dark:text-amber-400 hover:bg-white dark:hover:bg-white/5 rounded-lg transition-colors flex items-center gap-1">
+            <button onClick={() => addNode('condition')} className="btn btn-ghost btn-sm text-ink">
               <Plus size={14} /> Condition
             </button>
-            <button onClick={() => addNode('action')} className="px-3 py-1.5 text-xs font-semibold text-purple-600 dark:text-purple-400 hover:bg-white dark:hover:bg-white/5 rounded-lg transition-colors flex items-center gap-1">
+            <button onClick={() => addNode('action')} className="btn btn-ghost btn-sm text-ink">
               <Plus size={14} /> Action
             </button>
-            <button onClick={() => addNode('delay')} className="px-3 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-white dark:hover:bg-white/5 rounded-lg transition-colors flex items-center gap-1">
+            <button onClick={() => addNode('delay')} className="btn btn-ghost btn-sm text-ink">
               <Plus size={14} /> Delay
             </button>
           </div>
-          
-          <button onClick={handleSave} className="w3-button-primary px-6 h-10 shadow-glow-purple flex items-center">
-            <Save size={16} />
-            <span className="ml-2">Save Flow</span>
+
+          <button onClick={handleSave} className="btn btn-primary px-5">
+            <Save size={15} />
+            <span>Save Flow</span>
           </button>
         </div>
       </div>
-      
+
       <div className="flex-grow w-full relative h-full">
         <ReactFlow
           nodes={nodes}
@@ -276,11 +279,11 @@ export default function PlaybookCanvas({ initialSteps, onClose, onSave }: Playbo
           onConnect={onConnect}
           nodeTypes={nodeTypes}
           fitView
-          className="bg-slate-50 dark:bg-[#0c0a10]"
+          className="bg-porcelain"
         >
-          <Background color="#a1a1aa" gap={16} size={1} />
-          <Controls className="bg-white dark:bg-zinc-900 border-none shadow-lg fill-slate-700 dark:fill-zinc-300" />
-          <MiniMap className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-white/10 shadow-lg" maskColor="rgba(0,0,0,0.1)" />
+          <Background color="#b5b2a8" gap={18} size={1} />
+          <Controls className="bg-surface border border-hairline shadow-md" />
+          <MiniMap className="bg-surface border border-hairline shadow-md" maskColor="rgba(10,10,10,0.08)" />
         </ReactFlow>
       </div>
     </div>

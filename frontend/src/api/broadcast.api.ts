@@ -1,8 +1,26 @@
 import api from '../lib/axios';
 import type { ApiResponse } from '../models/crm.models';
 
-export const listBroadcasts = async (): Promise<ApiResponse<any[]>> => {
-  const response = await api.get<ApiResponse<any[]>>('/Broadcast/List');
+export const listBroadcasts = async (
+  params?: {
+    page?: number;
+    limit?: number;
+    search?: string;
+    status?: string;
+  },
+  signal?: AbortSignal,
+): Promise<ApiResponse<any[]>> => {
+  const response = await api.get<ApiResponse<any[]>>('/Broadcast/List', {
+    params: params
+      ? {
+          page: params.page ?? 1,
+          limit: params.limit ?? 10,
+          ...(params.search?.trim() ? { search: params.search.trim() } : {}),
+          ...(params.status && params.status !== 'all' ? { status: params.status } : {}),
+        }
+      : undefined,
+    signal,
+  });
   return response.data;
 };
 

@@ -5,8 +5,6 @@ import {
   ShieldCheck,
   User,
   Code2,
-  CheckCircle2,
-  X,
   Lock,
   Eye,
   EyeOff,
@@ -22,6 +20,7 @@ import {
 import { useToast } from '../context/ToastContext';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { useLocation, useNavigate } from 'react-router-dom';
+import api from '../lib/axios';
 
 /**
  * One settings section: a titled card whose body is a stack of rows and whose
@@ -106,7 +105,7 @@ const PasswordField: React.FC<{
 /** A numbered step in a setup flow. */
 const SetupStep: React.FC<{ n: number; title: string; description: string; children?: React.ReactNode }> = ({ n, title, description, children }) => (
   <li className="flex gap-4">
-    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-viridian-tint text-[13px] font-semibold text-viridian">
+    <span className="meta-step">
       {n}
     </span>
     <div className="min-w-0 flex-grow">
@@ -117,17 +116,9 @@ const SetupStep: React.FC<{ n: number; title: string; description: string; child
   </li>
 );
 
-import { connectInstagram, getInstagramSettings, updateInstagramSettings, disconnectInstagram } from '../api/crm.api';
-import api from '../lib/axios';
-
 const Settings: React.FC = () => {
   const { user, updateUser, logout } = useAuth();
   const { toast } = useToast();
-  const [isConnecting, setIsConnecting] = useState(false);
-  const [isConnected, setIsConnected] = useState(false);
-  const [isLoadingStatus, setIsLoadingStatus] = useState(true);
-  const [showGuide, setShowGuide] = useState(false);
-  const [connectionDetails, setConnectionDetails] = useState<{ name: string, id: string } | null>(null);
   const [profileEmail, setProfileEmail] = useState(user?.email || '');
   const [isUpdatingProfile, setIsUpdatingProfile] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
@@ -177,9 +168,6 @@ const Settings: React.FC = () => {
       setIsUpdatingProfile(false);
     }
   };
-
-  const [autoReplyEnabled, setAutoReplyEnabled] = useState(true);
-  const [humanHandoffAlerts, setHumanHandoffAlerts] = useState(true);
 
   // Password reset states
   const [currentPassword, setCurrentPassword] = useState('');
@@ -259,6 +247,7 @@ const Settings: React.FC = () => {
   const [totpVerificationCode, setTotpVerificationCode] = useState('');
   const [isVerifying2Fa, setIsVerifying2Fa] = useState(false);
   const [confirmDisable2FA, setConfirmDisable2FA] = useState(false);
+  const [disable2faProof, setDisable2faProof] = useState('');
   const [isDisabling2FA, setIsDisabling2FA] = useState(false);
 
   const handleSetup2FA = async () => {
@@ -303,21 +292,30 @@ const Settings: React.FC = () => {
   };
 
   const handleDisable2FA = async () => {
+    const proof = disable2faProof.trim();
+    if (!proof) {
+      showNotification('Enter your 2FA verification code or account password.', 'error');
+      return;
+    }
     try {
       setIsDisabling2FA(true);
-      const res = await api.post('/Auth/2fa/disable');
+      const res = await api.post('/Auth/2fa/disable', {
+        totp_code: proof,
+        password: disable2faProof,
+      });
       if (res.data.Type === 'S') {
         updateUser({ twoFactorEnabled: false });
+        setDisable2faProof('');
+        setConfirmDisable2FA(false);
         showNotification('Two-Factor Authentication disabled successfully.', 'success');
       } else {
         showNotification(res.data.Message || 'Failed to disable 2FA', 'error');
       }
     } catch (err: any) {
       console.error(err);
-      showNotification('Failed to disable 2FA.', 'error');
+      showNotification(err?.response?.data?.Message || 'Failed to disable 2FA.', 'error');
     } finally {
       setIsDisabling2FA(false);
-      setConfirmDisable2FA(false);
     }
   };
 
@@ -326,92 +324,6 @@ const Settings: React.FC = () => {
       toast.success(message);
     } else {
       toast.error(message);
-    }
-  };
-
-  React.useEffect(() => {
-    setIsLoadingStatus(true);
-    getInstagramSettings().then(res => {
-      if (res.Success && res.Data?.isConnected) {
-        setIsConnected(true);
-        setConnectionDetails({
-          name: res.Data.page_name || 'Connected Account',
-          id: res.Data.business_id || ''
-        });
-        if (res.Data.auto_reply_enabled !== undefined) setAutoReplyEnabled(res.Data.auto_reply_enabled);
-        if (res.Data.human_handoff_alerts !== undefined) setHumanHandoffAlerts(res.Data.human_handoff_alerts);
-      }
-    }).catch(err => console.error('Failed to fetch IG settings:', err))
-      .finally(() => setIsLoadingStatus(false));
-
-    const fbAppId = import.meta.env.VITE_FB_APP_ID || '955338716906984';
-
-    if (!(window as any).FB) {
-      (window as any).fbAsyncInit = function() {
-        (window as any).FB.init({
-          appId      : fbAppId,
-          cookie     : true,
-          xfbml      : true,
-          version    : 'v21.0'
-        });
-      };
-
-      (function(d, s, id) {
-        var js, fjs = d.getElementsByTagName(s)[0] as any;
-        if (d.getElementById(id)) return;
-        js = d.createElement(s) as any; js.id = id;
-        js.src = "https://connect.facebook.net/en_US/sdk.js";
-        fjs.parentNode.insertBefore(js, fjs);
-      }(document, 'script', 'facebook-jssdk'));
-    } else {
-      (window as any).FB.init({
-        appId      : fbAppId,
-        cookie     : true,
-        xfbml      : true,
-        version    : 'v21.0'
-      });
-    }
-  }, []);
-
-  const handleConnect = () => {
-    if (isConnecting) return;
-    setIsConnecting(true);
-
-    try {
-      (window as any).FB.login((response: any) => {
-        if (response.authResponse) {
-          const accessToken = response.authResponse.accessToken;
-          
-          connectInstagram(accessToken)
-            .then(res => {
-              if (res.Success) {
-                setIsConnected(true);
-                setConnectionDetails({
-                  name: res.Data?.page_name || 'Instagram Account',
-                  id: res.Data?.business_id || ''
-                });
-                toast.success('Instagram Account Linked Successfully!');
-              } else {
-                const message = (res.Message || '').toUpperCase();
-                if (message.includes('META_NO_INSTAGRAM_LINKED')) {
-                  setShowGuide(true);
-                } else if (message.includes('META_APP_RESTRICTED')) {
-                  toast.error(res.Message || 'Meta App Restricted.');
-                } else {
-                  toast.error('Connection Failed: ' + (res.Message || 'Unknown Error'));
-                }
-              }
-            })
-            .finally(() => setIsConnecting(false));
-        } else {
-          console.log('User cancelled login or did not fully authorize.');
-          toast.error('Instagram connection cancelled.');
-          setIsConnecting(false);
-        }
-      }, { config_id: import.meta.env.VITE_FB_CONFIG_ID || '1765463831255418' });
-    } catch (error) {
-      console.error('FB Logic Error:', error);
-      setIsConnecting(false);
     }
   };
 
@@ -590,7 +502,7 @@ const Settings: React.FC = () => {
                     type="button"
                     onClick={handleExportData}
                     disabled={isExporting}
-                    className="btn btn-secondary btn-sm shrink-0"
+                    className="btn btn-sm shrink-0"
                   >
                     <Download size={14} />
                     {isExporting ? 'Exporting…' : 'Export My Data'}
@@ -598,19 +510,21 @@ const Settings: React.FC = () => {
                 </div>
               </SettingsSection>
 
-              <SettingsSection title="Danger zone" icon={Trash2} description="Irreversible actions on this workspace." tone="danger">
-                <div className="flex flex-col gap-4 py-5 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="min-w-0">
-                    <p className="text-[14px] font-medium text-ink">Delete account and purge data</p>
-                    <p className="mt-0.5 max-w-[52ch] text-[13px] text-ink-soft">
-                      Permanently removes your Instagram connection, access tokens, leads, conversations and knowledge base.
-                    </p>
+              {user?.roleCode === 'CLIENT_ADMIN' && (
+                <SettingsSection title="Danger zone" icon={Trash2} description="Irreversible actions on this workspace." tone="danger">
+                  <div className="flex flex-col gap-4 py-5 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="min-w-0">
+                      <p className="text-[14px] font-medium text-ink">Delete account and purge data</p>
+                      <p className="mt-0.5 max-w-[52ch] text-[13px] text-ink-soft">
+                        Permanently removes your Instagram connection, access tokens, leads, conversations and knowledge base.
+                      </p>
+                    </div>
+                    <button type="button" onClick={() => setConfirmPurge(true)} className="btn btn-danger btn-sm shrink-0">
+                      Delete account
+                    </button>
                   </div>
-                  <button type="button" onClick={() => setConfirmPurge(true)} className="btn btn-danger btn-sm shrink-0">
-                    Delete account
-                  </button>
-                </div>
-              </SettingsSection>
+                </SettingsSection>
+              )}
             </>
           )}
 
@@ -827,50 +741,31 @@ const Settings: React.FC = () => {
         </div>
       </div>
 
-      {/* Meta Link Guide Modal */}
-      {showGuide && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-ink/40 p-4 backdrop-blur-sm sm:p-6">
-          <div className="surface-lifted w-full max-w-xl overflow-hidden" role="dialog" aria-modal="true" aria-labelledby="meta-guide-title">
-            <div className="flex items-start justify-between gap-4 border-b border-hairline px-6 py-5">
-              <div>
-                <h2 id="meta-guide-title" className="text-[18px] font-semibold text-ink">Finish setting up Instagram</h2>
-                <p className="mt-1 text-[14px] text-ink-soft">Complete these steps in Instagram, then try linking again.</p>
-              </div>
-              <button type="button" onClick={() => setShowGuide(false)} className="btn btn-quiet btn-icon" aria-label="Close">
-                <X size={18} />
-              </button>
-            </div>
-
-            <ol className="space-y-6 px-6 py-6">
-              <SetupStep n={1} title="Switch to a professional account" description="Instagram app → Settings → Account type. Choose Business or Creator." />
-              <SetupStep n={2} title="Link a Facebook Page" description="Edit profile → Public business information → Page. Select or create a Page to link." />
-              <SetupStep n={3} title="Allow access to messages" description={'Settings → Privacy → Messages. Turn on "Allow access to messages" at the bottom.'} />
-            </ol>
-
-            <div className="flex flex-col-reverse gap-2 border-t border-hairline bg-porcelain px-6 py-4 sm:flex-row sm:justify-end">
-              <button type="button" onClick={() => setShowGuide(false)} className="btn">
-                Cancel
-              </button>
-              <button type="button" onClick={handleConnect} disabled={isConnecting} className="btn btn-primary">
-                {isConnecting ? <Loader2 size={15} className="animate-spin" /> : <CheckCircle2 size={15} />}
-                I've done these steps
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
       <ConfirmModal
         isOpen={confirmDisable2FA}
         title="Disable Multi-Factor Authentication"
-        message="Are you sure you want to disable 2FA? This will significantly decrease your account security and leave it vulnerable to unauthorized access."
+        message="Enter your current 6-digit authenticator code (or recovery code) or account password to confirm disabling 2FA."
         confirmText="Disable Protection"
         cancelText="Keep Protected"
         type="danger"
         isLoading={isDisabling2FA}
+        confirmDisabled={!disable2faProof.trim()}
         onConfirm={handleDisable2FA}
-        onCancel={() => setConfirmDisable2FA(false)}
-      />
+        onCancel={() => {
+          setConfirmDisable2FA(false);
+          setDisable2faProof('');
+        }}
+      >
+        <input
+          type="password"
+          value={disable2faProof}
+          onChange={(e) => setDisable2faProof(e.target.value)}
+          placeholder="6-digit code, recovery code, or password"
+          className="field w-full"
+          aria-label="Verification code or account password"
+          autoComplete="current-password"
+        />
+      </ConfirmModal>
 
       <ConfirmModal
         isOpen={confirmPurge}
